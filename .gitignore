@@ -1,8 +1,25 @@
+# Gradle & hasil build
 .gradle/
+build/
 **/build/
-local.properties
+.kotlin/
+
+# IDE
 .idea/
 *.iml
-.DS_Store
+
+# Konfigurasi lokal
+local.properties
+
+# Keystore & rahasia
 *.jks
 *.keystore
+.env
+
+# Sistem operasi
+.DS_Store
+Thumbs.db
+
+# APK/AAB
+*.apk
+*.aab
