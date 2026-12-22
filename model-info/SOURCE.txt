@@ -1,0 +1,4 @@
+Corn Diseases v2 (No tile), Corn Disease 7, CC BY 4.0
+https://universe.roboflow.com/corn-disease-7/corn-diseases-oxojk/dataset/2
+https://creativecommons.org/licenses/by/4.0/
+Perubahan: seleksi anotasi satu kelas, pelabelan gambar utuh, resize 224x224, grouped split, fine-tuning dan seleksi berdasarkan validation loss.
