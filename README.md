@@ -28,13 +28,15 @@ Apabila seluruh dependensi sudah di-cache, gunakan:
 
 - Kamera (foto penuh melalui FileProvider untuk aplikasi kamera bawaan).
 - Photo Picker Android untuk mengambil gambar dari galeri.
-- Pratinjau dan tombol Analisis foto.
+- Onboarding pada penggunaan pertama, pengantar kamera, pratinjau foto utuh, dan tombol **Periksa sekarang**.
 - Inferensi LiteRT sepenuhnya offline, dengan skor untuk semua tiga kelas.
 - Pesan untuk skor teratas di bawah 60%.
 - Ciri umum penyakit dan langkah observasi lanjutan.
 - Riwayat lokal maksimal 100 hasil; pengguna dapat membuka rincian atau menghapus semua hasil.
 - Foto asli tidak disimpan dalam riwayat. Foto temporer dari kamera dihapus setelah diproses.
-- Panduan penggunaan dan keterbatasan model.
+- Panduan penggunaan, contoh gejala tiga penyakit, dan keterbatasan model.
+- Pembesaran tulisan di Pengaturan mengikuti ukuran huruf sistem. Preferensi tampilan terpisah dari riwayat.
+- Foto disertakan secara lokal. Lihat [sumber dan lisensi](PHOTO_CREDITS.md).
 
 ## Struktur proyek
 
@@ -48,7 +50,8 @@ KKN-Corn-Disease/
     ├── build.gradle.kts
     └── src/
         ├── commonMain/kotlin/id/kkn/corndisease/shared/
-        │   ├── CornApp.kt                 # UI Compose Multiplatform
+        │   ├── CornApp.kt                 # Koordinasi UI Compose Multiplatform
+        │   ├── presentation/             # Tema Canopy Glass, komponen, navigasi, dan layar
         │   ├── Prediction.kt              # Kelas, skor, kontrak riwayat
         │   └── ScanUiState.kt             # State UI
         ├── commonTest/                    # Unit test logika prediksi
@@ -70,14 +73,14 @@ UI, tipe data, evaluasi skor, dan kontrak penyimpanan berada di `commonMain`. Im
 
 ## Kontrak model
 
-Model berasal dari `corn_results_finetuned.zip` yang telah tersedia sebelumnya. File TFLite asli tidak diubah. Hash SHA-256 berada di `model-info/SHA256.txt`.
+Commit `cde927e` memperbarui model tanpa memperbarui metadata evaluasi di `model-info/`. SHA-256 aset saat redesign adalah `90a5d2ac119bc2feaaa47459eca8ae7d179f54dff24a204b695cdb008289d85f`. Nilai ini berbeda dari `model-info/SHA256.txt`. Aplikasi tidak menampilkan metrik eksperimen yang belum dapat dipasangkan dengan berkas ini.
 
 - Input float32: `[1, 224, 224, 3]`, RGB.
 - Preprocessing: resize bilinear ke 224 × 224 dan nilai piksel 0 s.d. 255. Tidak dibagi 255 karena rescaling merupakan bagian model Keras MobileNetV3.
 - Foto yang sangat besar didekode dengan subsampling untuk mengendalikan RAM; metadata EXIF diperhitungkan. Ini dapat menghasilkan perbedaan kecil dari pipeline notebook.
 - Output float32: `[1, 3]` dengan softmax.
 - Urutan label: `karat_daun`, `bercak_daun_abu_abu`, `hawar_daun`.
-- Akurasi validasi: 87,06%; akurasi pengujian: 85,88% (170 citra); macro F1 pengujian: 83,70%. Data asli: `model-info/metrics.csv`, `validation_comparison.csv`, `confusion_matrix.csv`.
+- Arsip eksperimen lama mencatat akurasi validasi 87,06%, akurasi pengujian 85,88% (170 citra) dan macro F1 pengujian 83,70%. Lihat `model-info/metrics.csv`, `validation_comparison.csv`, dan `confusion_matrix.csv`.
 - Model **tidak memiliki kelas sehat, bukan jagung, atau penyakit lain**. Softmax tetap menghasilkan salah satu kelas walaupun gambar di luar cakupan. Ambang 60% adalah heuristik tampilan, bukan ambang yang sudah divalidasi dan bukan deteksi out-of-distribution.
 - Hasil tidak menggantikan konfirmasi ahli pertanian. Rekomendasi merupakan langkah observasi umum tanpa resep pestisida.
 
@@ -87,7 +90,7 @@ Ekspor model pelatihan terbaru ke TFLite dan gunakan label yang sama; ganti aset
 
 ## Uji perangkat
 
-- Pilih foto dari galeri → pratinjau muncul → analisis → tiga skor → lihat hasil pada Riwayat.
+- Pilih foto dari galeri → pratinjau muncul → Periksa sekarang → Detail skor model → lihat hasil pada Riwayat.
 - Ambil foto melalui kamera, termasuk orientasi potret dan lanskap; uji batal kamera/galeri.
 - Mulai ulang aplikasi; cek riwayat disimpan.
 - Aktifkan mode pesawat dan ulangi inferensi; hasil harus tetap tersedia.
