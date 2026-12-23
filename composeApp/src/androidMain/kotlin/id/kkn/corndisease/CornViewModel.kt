@@ -58,7 +58,7 @@ class CornViewModel(application: Application) : AndroidViewModel(application) {
         val image = photo ?: return
         val previous = _scan.value
         if (previous.busy || previous.prediction != null) return
-        _scan.value = previous.copy(busy = true, status = "Menganalisis daun...", error = null)
+        _scan.value = previous.copy(busy = true, analyzing = true, status = "Menganalisis daun...", error = null)
         viewModelScope.launch {
             try {
                 val result = classifier.classify(image)
