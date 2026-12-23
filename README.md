@@ -24,26 +24,6 @@ Apabila seluruh dependensi sudah di-cache, gunakan:
 ```powershell
 .\gradlew.bat --offline :composeApp:assembleDebug
 ```
-
-**Penting:** LiteRT adalah dependensi baru dibandingkan DapurHemat. Sync pertama perlu internet apabila LiteRT 1.4.1 atau dependensi transitif belum tersedia di cache lokal. Setelah tersedia, build dapat dilakukan secara offline. Jika DapurHemat menggunakan folder Gradle User Home khusus, pilih folder yang sama di Android Studio. Penggunaan aplikasi yang sudah terpasang tetap tidak membutuhkan internet.
-
-## Konfigurasi (diselaraskan dengan DapurHemat)
-
-| Komponen | Versi |
-|---|---|
-| Gradle Wrapper | 8.10.2 |
-| Android Gradle Plugin | 8.5.2 |
-| Kotlin | 2.0.21 |
-| Compose Multiplatform | 1.7.0 |
-| Coroutines | 1.9.0 |
-| Serialization | 1.7.3 |
-| JDK / JVM target | 17 |
-| compileSdk / targetSdk | 35 |
-| minSdk | 24 (Android 7.0) |
-| LiteRT | 1.4.1 (baru) |
-
-AGP 8.5.2 telah diuji resmi hingga API 34; compileSdk 35 dipertahankan seperti DapurHemat. Pengaturan suppressUnsupportedCompileSdk menghindari peringatan yang sama, bukan mengganti AGP.
-
 ## Fitur
 
 - Kamera (foto penuh melalui FileProvider untuk aplikasi kamera bawaan).
