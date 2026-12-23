@@ -8,4 +8,5 @@ data class ScanUiState(
     val status: String = "",
     val prediction: Prediction? = null,
     val error: String? = null,
+    val analyzing: Boolean = false,
 )
