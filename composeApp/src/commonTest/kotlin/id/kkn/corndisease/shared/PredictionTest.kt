@@ -12,9 +12,14 @@ class PredictionTest {
         assertFalse(prediction.lowConfidence)
     }
 
-    @Test fun lowConfidenceUsesExplicitRule() {
-        assertTrue(makePrediction(labels, floatArrayOf(.41f, .39f, .20f)).lowConfidence)
-        assertFalse(makePrediction(labels, floatArrayOf(.60f, .20f, .20f)).lowConfidence)
+    @Test fun suggestsDiseaseForFollowUpOnlyAtOrAboveThreshold() {
+        val uncertain = makePrediction(labels, floatArrayOf(.599f, .201f, .20f))
+        assertTrue(uncertain.lowConfidence)
+        assertNull(uncertain.suggestedDisease)
+
+        val accepted = makePrediction(labels, floatArrayOf(.60f, .20f, .20f))
+        assertFalse(accepted.lowConfidence)
+        assertEquals(Disease.RUST, accepted.suggestedDisease)
     }
 
     @Test fun rejectsUnexpectedLabel() {
@@ -28,9 +33,11 @@ class PredictionTest {
     }
 
     @Test fun mapsEveryClass() {
-        labels.forEachIndexed { idx, label ->
-            val values = FloatArray(3) { if(it == idx) .8f else .1f }
-            assertEquals(label, makePrediction(labels, values).best.disease.modelLabel)
+        labels.forEachIndexed { index, label ->
+            val values = FloatArray(3) { if (it == index) .8f else .1f }
+            val prediction = makePrediction(labels, values)
+            assertEquals(label, prediction.best.disease.modelLabel)
+            assertEquals(Disease.fromLabel(label), prediction.suggestedDisease)
         }
     }
 }
