@@ -30,8 +30,8 @@ Apabila seluruh dependensi sudah di-cache, gunakan:
 - Photo Picker Android untuk mengambil gambar dari galeri.
 - Pratinjau dan tombol Analisis foto.
 - Inferensi LiteRT sepenuhnya offline, dengan skor untuk semua tiga kelas.
-- Pesan untuk skor teratas di bawah 60%.
-- Ciri umum penyakit dan langkah observasi lanjutan.
+- Panduan tindak lanjut untuk tiap dugaan penyakit, termasuk pemeriksaan di kebun, kapan berkonsultasi dengan penyuluh, dan pencegahan untuk musim berikutnya setelah penyakit dikonfirmasi.
+- Untuk skor teratas di bawah 60%, hasil meminta pengguna mengambil ulang foto dan menampilkan saran pemeriksaan umum.
 - Riwayat lokal maksimal 100 hasil; pengguna dapat membuka rincian atau menghapus semua hasil.
 - Foto asli tidak disimpan dalam riwayat. Foto temporer dari kamera dihapus setelah diproses.
 - Panduan penggunaan dan keterbatasan model.
@@ -79,7 +79,7 @@ Model berasal dari `corn_results_finetuned.zip` yang telah tersedia sebelumnya. 
 - Urutan label: `karat_daun`, `bercak_daun_abu_abu`, `hawar_daun`.
 - Akurasi validasi: 87,06%; akurasi pengujian: 85,88% (170 citra); macro F1 pengujian: 83,70%. Data asli: `model-info/metrics.csv`, `validation_comparison.csv`, `confusion_matrix.csv`.
 - Model **tidak memiliki kelas sehat, bukan jagung, atau penyakit lain**. Softmax tetap menghasilkan salah satu kelas walaupun gambar di luar cakupan. Ambang 60% adalah heuristik tampilan, bukan ambang yang sudah divalidasi dan bukan deteksi out-of-distribution.
-- Hasil tidak menggantikan konfirmasi ahli pertanian. Rekomendasi merupakan langkah observasi umum tanpa resep pestisida.
+- Panduan tindak lanjut membantu mencocokkan gejala dengan kondisi di kebun. Konfirmasi penyakit dengan penyuluh sebelum memilih perlakuan.
 
 ### Mengganti model dengan checkpoint yang lebih baik
 
@@ -87,7 +87,8 @@ Ekspor model pelatihan terbaru ke TFLite dan gunakan label yang sama; ganti aset
 
 ## Uji perangkat
 
-- Pilih foto dari galeri → pratinjau muncul → analisis → tiga skor → lihat hasil pada Riwayat.
+- Analisis foto dari galeri untuk ketiga kelas dan periksa apakah panduan yang sesuai tersedia di hasil dan di detail Riwayat.
+- Untuk foto dengan skor teratas di bawah 60%, periksa status hasil, petunjuk foto ulang, dan tombol kamera pada hasil pemeriksaan baru.
 - Ambil foto melalui kamera, termasuk orientasi potret dan lanskap; uji batal kamera/galeri.
 - Mulai ulang aplikasi; cek riwayat disimpan.
 - Aktifkan mode pesawat dan ulangi inferensi; hasil harus tetap tersedia.
@@ -104,9 +105,11 @@ Lisensi: https://creativecommons.org/licenses/by/4.0/
 
 Perubahan: seleksi anotasi satu kelas, pelabelan gambar utuh, resize 224×224, grouped split, fine-tuning, dan seleksi menurut validation loss. Lihat `model-info/SOURCE.txt`.
 
-Sumber rujukan ciri umum penyakit (University of Minnesota Extension):
-- https://extension.umn.edu/agriculture/crop-production/corn/common-rust-on-corn
-- https://extension.umn.edu/agriculture/crop-production/corn/gray-leaf-spot-on-corn
-- https://extension.umn.edu/agriculture/crop-production/corn/northern-corn-leaf-blight
+### Rujukan gejala dan panduan tindak lanjut
 
-Rujukan tersebut digunakan untuk informasi observasi, bukan menetapkan spesies patogen yang tidak dikonfirmasi oleh label dataset.
+- [Karat daun jagung, BBPOPT Kementerian Pertanian](https://bbpopt.tanamanpangan.pertanian.go.id/artikel/penyakit-karat-daun-tanaman-jagung)
+- [Common rust, University of Minnesota Extension](https://extension.umn.edu/agriculture/crop-production/corn/common-rust-on-corn)
+- [Gray leaf spot, University of Minnesota Extension](https://extension.umn.edu/agriculture/crop-production/corn/gray-leaf-spot-on-corn)
+- [Northern corn leaf blight, University of Minnesota Extension](https://extension.umn.edu/agriculture/crop-production/corn/northern-corn-leaf-blight)
+
+Label hawar daun pada dataset bersifat umum. Kesesuaian langkah pencegahan bergantung pada jenis penyakit yang dikonfirmasi di lapangan.
