@@ -5,28 +5,37 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 @Serializable
-enum class Disease(val modelLabel: String, val title: String, val subtitle: String,
-                   val symptoms: String, val actions: List<String>) {
+enum class Disease(
+    val modelLabel: String,
+    val title: String,
+    val subtitle: String,
+    val symptoms: String,
+    val fieldCheck: String,
+    val prevention: String,
+) {
     RUST(
         "karat_daun", "Karat daun", "Common rust",
         "Bintil kecil berwarna cokelat hingga kemerahan pada permukaan daun.",
-        listOf("Amati daun lain untuk melihat penyebaran gejala.",
-            "Catat perkembangan gejala dan kondisi tanaman.",
-            "Konsultasikan hasil pengamatan dengan penyuluh pertanian setempat.")
+        "Periksa kedua sisi daun dan beberapa tanaman di sekitarnya. Foto bintil cokelat kemerahan " +
+            "dari dekat dan catat apakah bintil muncul di daun lain.",
+        "Untuk tanam berikutnya, tanyakan kepada penyuluh tentang varietas tahan karat yang sesuai " +
+            "dengan kondisi lahan setempat.",
     ),
     GRAY_LEAF_SPOT(
         "bercak_daun_abu_abu", "Bercak daun abu-abu", "Gray leaf spot",
         "Bercak memanjang berbentuk persegi panjang, sering dibatasi tulang daun.",
-        listOf("Periksa bercak pada daun lain dan dokumentasikan perkembangannya.",
-            "Evaluasi kelembapan serta sirkulasi udara di pertanaman.",
-            "Diskusikan penanganan yang sesuai dengan penyuluh pertanian.")
+        "Periksa daun bagian bawah di beberapa titik kebun. Foto bercak yang sisinya mengikuti " +
+            "tulang daun dan catat bagian kebun yang daunnya sering lembap.",
+        "Untuk mengurangi risiko musim berikutnya, diskusikan rotasi dengan tanaman selain jagung " +
+            "dan pilihan varietas yang lebih tahan dengan penyuluh.",
     ),
     BLIGHT(
         "hawar_daun", "Hawar daun", "Leaf blight",
         "Bercak memanjang yang dapat meluas dan menyebabkan bagian daun mengering.",
-        listOf("Periksa apakah bercak meluas ke daun lain.",
-            "Dokumentasikan tanaman yang menunjukkan gejala.",
-            "Mintalah konfirmasi penyuluh pertanian sebelum menentukan perlakuan.")
+        "Periksa daun dari bagian bawah hingga atas. Foto satu tanaman utuh dan bercak dari dekat " +
+            "agar penyuluh bisa melihat posisi dan luas gejalanya.",
+        "Untuk tanam berikutnya, diskusikan varietas yang tahan terhadap jenis hawar yang " +
+            "dikonfirmasi serta cara mengelola sisa tanaman jagung yang sesuai dengan lahan.",
     );
 
     companion object {
@@ -51,6 +60,7 @@ data class Prediction(val scores: List<DiseaseScore>) {
     val best: DiseaseScore get() = ranked.first()
     // Product heuristic only; not a calibrated reliability/out-of-distribution test.
     val lowConfidence: Boolean get() = best.probability < 0.60f
+    val suggestedDisease: Disease? get() = if (lowConfidence) null else best.disease
 }
 
 fun makePrediction(labels: List<String>, output: FloatArray): Prediction {
