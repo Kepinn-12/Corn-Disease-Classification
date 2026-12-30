@@ -31,6 +31,7 @@ private val Quiet = Color(0xFF5A6D60)
 private val Stroke = Color(0xFFDBE2D9)
 private val Gold = Color(0xFFE7B956)
 private val Warning = Color(0xFF795311)
+private const val UNCERTAIN_RESULT_TITLE = "Hasil belum meyakinkan"
 private val colors = lightColorScheme(
     primary = Forest, onPrimary = Color.White,
     primaryContainer = Leaf, onPrimaryContainer = Ink,
@@ -225,7 +226,7 @@ private fun Home(
         }
     }
     if (scan.prediction != null) {
-        ResultCard(scan.prediction)
+        ResultCard(scan.prediction, onRetake = onCamera.takeUnless { scan.busy })
         OutlinedButton(onClick = onHistory, modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp)) {
             Text("Lihat riwayat deteksi")
         }
@@ -241,22 +242,42 @@ private fun Home(
 }
 
 @Composable
-private fun ResultCard(prediction: Prediction) {
+private fun ResultCard(prediction: Prediction, onRetake: (() -> Unit)? = null) {
     val best = prediction.best
-    val uncertain = prediction.lowConfidence
+    val disease = prediction.suggestedDisease
     SectionLabel("Hasil analisis")
-    Surface(shape = RoundedCornerShape(23.dp), color = if (uncertain) Color(0xFFFFF2D8) else Leaf) {
+    Surface(shape = RoundedCornerShape(23.dp), color = if (disease == null) Color(0xFFFFF2D8) else Leaf) {
         Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(if (uncertain) "KEYAKINAN RENDAH" else "PREDIKSI TERATAS",
-                color = if (uncertain) Warning else Forest, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-            Text(best.disease.title, color = Ink, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("${best.percent}%", color = Forest, fontSize = 35.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.width(10.dp))
-                Text("Skor model", color = Quiet, fontSize = 13.sp)
+            if (disease != null) {
+                Text("Dugaan awal", color = Forest, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text(disease.title, color = Ink, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("${best.percent}%", color = Forest, fontSize = 35.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.width(10.dp))
+                    Text("Skor model", color = Quiet, fontSize = 13.sp)
+                }
+            } else {
+                Text(UNCERTAIN_RESULT_TITLE, color = Warning, fontSize = 23.sp, fontWeight = FontWeight.Bold)
             }
-            if (uncertain) Text("Ambil foto ulang dengan kondisi lebih jelas. Jangan gunakan hasil ini sebagai diagnosis pasti.",
-                color = Warning, fontSize = 13.sp, lineHeight = 19.sp)
+        }
+    }
+    Panel {
+        SectionLabel("Langkah setelah pemeriksaan")
+        if (disease == null) {
+            GuideLine(Icons.Outlined.PhotoCamera, "Perjelas foto daun",
+                "Ambil ulang foto dari dekat dengan cahaya yang cukup. Pastikan gejala tampak tajam.")
+            GuideLine(Icons.Outlined.Info, "Jika hasil masih meragukan",
+                "Tunjukkan foto daun dan tanaman utuh kepada penyuluh pertanian setempat.")
+            if (onRetake != null) {
+                Button(onClick = onRetake, modifier = Modifier.fillMaxWidth()) { Text("Ambil ulang foto") }
+            }
+        } else {
+            GuideLine(Icons.Outlined.Search, "Cocokkan gejalanya", disease.symptoms)
+            GuideLine(Icons.Outlined.CheckCircle, "Yang bisa dilakukan sekarang", disease.fieldCheck)
+            GuideLine(Icons.Outlined.Info, "Kapan perlu bantuan",
+                "Jika bercak bertambah atau muncul di beberapa tanaman, hubungi penyuluh. " +
+                    "Bawa foto dan catatan umur tanaman untuk membantu menentukan penanganan.")
+            GuideLine(Icons.Outlined.Spa, "Pencegahan setelah penyakit dikonfirmasi", disease.prevention)
         }
     }
     Panel {
@@ -271,19 +292,8 @@ private fun ResultCard(prediction: Prediction) {
                 color = if (score == best) Forest else Color(0xFF95B49A), trackColor = Cream)
         }
     }
-    Panel {
-        Text("Ciri umum ${best.disease.title.lowercase()}", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-        Text(best.disease.symptoms, color = Quiet, lineHeight = 21.sp)
-        HorizontalDivider(color = Stroke)
-        Text("Langkah berikutnya", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-        best.disease.actions.forEach { text ->
-            Row(verticalAlignment = Alignment.Top) {
-                Icon(Icons.Outlined.CheckCircle, null, tint = Green, modifier = Modifier.size(19.dp))
-                Spacer(Modifier.width(9.dp)); Text(text, color = Quiet, fontSize = 14.sp, lineHeight = 20.sp)
-            }
-        }
-    }
-    InfoBox(Icons.Outlined.Info, "Skor bukan tingkat kepastian diagnosis. Model tidak mengenali daun sehat, penyakit lain, atau objek selain daun jagung.")
+    InfoBox(Icons.Outlined.Info, "Model hanya membandingkan tiga penyakit. " +
+        "Minta konfirmasi penyuluh sebelum menentukan perlakuan, termasuk penyemprotan.")
 }
 
 @Composable
@@ -315,6 +325,7 @@ private fun History(records: List<DetectionRecord>, error: String?, onRefresh: (
     } else {
         Text("${records.size} hasil terbaru", color = Quiet, fontSize = 13.sp)
         records.forEach { record ->
+            val disease = record.prediction.suggestedDisease
             Surface(onClick = { onOpen(record) }, color = Color.White, shape = RoundedCornerShape(19.dp)) {
                 Row(Modifier.fillMaxWidth().padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(45.dp).clip(RoundedCornerShape(13.dp)).background(Leaf), contentAlignment = Alignment.Center) {
@@ -322,11 +333,13 @@ private fun History(records: List<DetectionRecord>, error: String?, onRefresh: (
                     }
                     Spacer(Modifier.width(13.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(record.prediction.best.disease.title, fontWeight = FontWeight.SemiBold)
+                        Text(disease?.title ?: UNCERTAIN_RESULT_TITLE, fontWeight = FontWeight.SemiBold,
+                            color = if (disease == null) Warning else Ink)
                         Text(record.timeText, color = Quiet, fontSize = 12.sp)
-                        if (record.prediction.lowConfidence) Text("Keyakinan rendah", color = Warning, fontSize = 11.sp)
                     }
-                    Text("${record.prediction.best.percent}%", fontWeight = FontWeight.Bold, color = Forest)
+                    if (disease != null) {
+                        Text("${record.prediction.best.percent}%", fontWeight = FontWeight.Bold, color = Forest)
+                    }
                     Icon(Icons.Outlined.ChevronRight, null, tint = Quiet)
                 }
             }
@@ -344,7 +357,8 @@ private fun Guide() {
         HorizontalDivider(color = Stroke)
         GuideLine(Icons.Outlined.AutoAwesome, "2. Analisis", "Gunakan kamera atau galeri, lalu tekan Analisis foto.")
         HorizontalDivider(color = Stroke)
-        GuideLine(Icons.Outlined.Assessment, "3. Baca prediksi", "Periksa kelas teratas dan skor untuk setiap kelas.")
+        GuideLine(Icons.Outlined.Assessment, "3. Ikuti langkah setelah pemeriksaan",
+            "Cocokkan gejala dengan kondisi tanaman. Ambil foto ulang jika hasil belum meyakinkan.")
     }
     SectionLabel("Penyakit yang dikenali")
     Disease.entries.forEach { disease ->
