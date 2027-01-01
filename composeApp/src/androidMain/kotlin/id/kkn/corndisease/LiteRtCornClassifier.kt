@@ -19,8 +19,8 @@ import org.json.JSONObject
 import kotlin.math.floor
 
 /**
- * Runs the original MobileNetV3-Small model offline using the bundled LiteRT runtime.
- * Do not externally normalize: the Keras MobileNetV3 model includes its preprocessing.
+ * Runs the selected model offline using the bundled LiteRT runtime.
+ * Do not externally normalize: both models include preprocessing.
  */
 internal class LiteRtCornClassifier(private val context: Context) {
     private var interpreter: Interpreter? = null
@@ -44,9 +44,8 @@ internal class LiteRtCornClassifier(private val context: Context) {
         val newLabels = context.assets.open("$prefix/labels.txt").bufferedReader(Charsets.UTF_8).use { reader ->
             reader.readLines().map { it.trim().removePrefix("\uFEFF").trim() }.filter { it.isNotEmpty() }
         }
-        val expected = Disease.entries.filter { it.modelLabel.startsWith("rice_") == (plant == PlantType.PADI) }.map { it.modelLabel }
-        check(newLabels.size == expected.size && newLabels.toSet() == expected.toSet()) { "Label $prefix tidak cocok." }
-        if (plant == PlantType.JAGUNG) check(newLabels == expected) { "Urutan label jagung tidak cocok." }
+        val expected = Disease.forPlant(plant).map { it.modelLabel }
+        check(newLabels == expected) { "Urutan label $prefix tidak cocok." }
         val modelPath = if (plant == PlantType.JAGUNG) "corn/corn_disease.tflite" else "rice/model.tflite"
         if (plant == PlantType.PADI) validateRiceMetadata(newLabels, modelPath)
         val model = context.assets.openFd(modelPath).use { asset ->
