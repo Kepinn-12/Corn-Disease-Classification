@@ -42,20 +42,20 @@ class PredictionTest {
         }
     }
     @Test fun riceScoresRetainOrderAndAreNotSoftmaxedAgain() {
-        val rice = Disease.entries.filter { it.modelLabel.startsWith("rice_") }.map { it.modelLabel }
+        val rice = Disease.forPlant(PlantType.PADI).map { it.modelLabel }
         val values = floatArrayOf(.1f, .1f, .1f, .1f, .1f, .1f, .1f, .1f, .1f, .1f)
         val prediction = makePrediction(rice, values)
         assertEquals(PlantType.PADI, prediction.plant)
         assertEquals(rice, prediction.scores.map { it.disease.modelLabel })
         assertEquals(.1f, prediction.best.probability)
-        assertNotNull(prediction.suggestedDisease)
+        assertNull(prediction.suggestedDisease)
     }
 
     @Test fun legacyHistoryDefaultsToCornAndRiceRoundTrips() {
         val old = """{"id":"1","timeText":"now","prediction":{"scores":[{"disease":"RUST","probability":1.0}]}}"""
         val legacy = kotlinx.serialization.json.Json.decodeFromString<DetectionRecord>(old)
         assertEquals(PlantType.JAGUNG, legacy.prediction.plant)
-        val rice = Disease.entries.filter { it.modelLabel.startsWith("rice_") }.map { it.modelLabel }
+        val rice = Disease.forPlant(PlantType.PADI).map { it.modelLabel }
         val record = DetectionRecord("2", "now", makePrediction(rice, FloatArray(10) { .1f }))
         val json = kotlinx.serialization.json.Json.encodeToString(DetectionRecord.serializer(), record)
         assertEquals(record, kotlinx.serialization.json.Json.decodeFromString<DetectionRecord>(json))
@@ -63,5 +63,41 @@ class PredictionTest {
 
     @Test fun rejectsMixedPlants() {
         assertFails { makePrediction(listOf("karat_daun", "rice_healthy"), floatArrayOf(.5f, .5f)) }
+    }
+
+    private val riceLabels = listOf(
+        "rice_bacterial_leaf_blight", "rice_brown_spot", "rice_healthy", "rice_leaf_blast",
+        "rice_leaf_scald", "rice_narrow_brown_spot", "rice_neck_blast", "rice_hispa",
+        "rice_sheath_blight", "rice_tungro",
+    )
+
+    @Test fun riceLabelOrderAndEveryWinner() {
+        assertEquals(riceLabels, Disease.forPlant(PlantType.PADI).map { it.modelLabel })
+        riceLabels.forEachIndexed { index, label ->
+            val output = FloatArray(10) { if (it == index) .55f else .05f }
+            val p = makePrediction(riceLabels, output)
+            assertEquals(label, p.suggestedDisease?.modelLabel)
+            assertEquals(output.toList(), p.scores.map { it.probability })
+        }
+    }
+
+    @Test fun riceTieSmallGapAndDiffuseScoresRemainUncertain() {
+        for (output in listOf(
+            floatArrayOf(.5f, .5f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f),
+            floatArrayOf(0f, 0f, .51f, .49f, 0f, 0f, 0f, 0f, 0f, 0f),
+            FloatArray(10) { if (it == 4) .19f else .09f },
+        )) {
+            assertNull(makePrediction(riceLabels, output).suggestedDisease)
+        }
+    }
+
+    @Test fun malformedOutputAndChangedOrderAreRejected() {
+        assertFails { makePrediction(labels, floatArrayOf(-.01f, 1.01f, 0f)) }
+        assertFails { makePrediction(labels, floatArrayOf(Float.POSITIVE_INFINITY, 0f, 0f)) }
+        assertFails { makePrediction(labels.reversed(), floatArrayOf(0f, 0f, 1f)) }
+        assertFails { makePrediction(riceLabels.reversed(), FloatArray(10) { .1f }) }
+        assertFails { makePrediction(listOf(labels.first()), floatArrayOf(1f)) }
+        assertFails { makePrediction(emptyList(), floatArrayOf()) }
+        assertFails { makePrediction(labels.take(2) + labels.first(), floatArrayOf(0f, 0f, 1f)) }
     }
 }
