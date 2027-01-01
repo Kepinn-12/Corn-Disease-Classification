@@ -57,6 +57,7 @@ fun CornApp(
     onGallery: () -> Unit,
     onAnalyze: () -> Unit,
     onReset: () -> Unit,
+    onSelectPlant: (PlantType) -> Unit,
     onClearHistory: () -> Unit,
     onRefreshHistory: () -> Unit,
 ) {
@@ -93,7 +94,7 @@ fun CornApp(
                 ) {
                     Spacer(Modifier.height(2.dp))
                     when (tab) {
-                        Tab.HOME -> Home(scan, onCamera, onGallery, onAnalyze, onReset,
+                        Tab.HOME -> Home(scan, onCamera, onGallery, onAnalyze, onReset, onSelectPlant,
                             onHistory = { tab = Tab.HISTORY })
                         Tab.HISTORY -> {
                             if (detail != null) {
@@ -159,13 +160,19 @@ private fun Header() {
 @Composable
 private fun Home(
     scan: ScanUiState, onCamera: () -> Unit, onGallery: () -> Unit, onAnalyze: () -> Unit,
-    onReset: () -> Unit, onHistory: () -> Unit
+    onReset: () -> Unit, onSelectPlant: (PlantType) -> Unit, onHistory: () -> Unit
 ) {
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        PlantType.entries.forEach { plant ->
+            FilterChip(selected = scan.plant == plant, onClick = { onSelectPlant(plant) },
+                enabled = !scan.busy, label = { Text(plant.displayName) })
+        }
+    }
     if (scan.image == null) {
         Surface(shape = RoundedCornerShape(26.dp), color = Forest) {
             Column(Modifier.fillMaxWidth().padding(22.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Icon(Icons.Outlined.Spa, null, tint = Gold, modifier = Modifier.size(38.dp))
-                Text("Kenali gejala pada\ndaun jagung.", fontSize = 29.sp, lineHeight = 35.sp,
+                Text("Kenali gejala pada\ndaun ${scan.plant.displayName.lowercase()}.", fontSize = 29.sp, lineHeight = 35.sp,
                     color = Color.White, fontWeight = FontWeight.Bold)
                 Text("Ambil foto daun yang bergejala. Analisis gambar dilakukan langsung di perangkat.",
                     color = Color(0xFFDDEBDA), fontSize = 14.sp, lineHeight = 22.sp)
@@ -186,7 +193,7 @@ private fun Home(
                 }
             }
         } else {
-            Image(scan.image, contentDescription = "Foto daun jagung yang dipilih",
+            Image(scan.image, contentDescription = "Foto ${scan.plant.displayName} yang dipilih",
                 modifier = Modifier.fillMaxWidth().heightIn(min = 180.dp, max = 300.dp)
                     .clip(RoundedCornerShape(16.dp)).background(Cream),
                 contentScale = ContentScale.Fit)
@@ -237,7 +244,7 @@ private fun Home(
             HorizontalDivider(color = Stroke)
             GuideLine(Icons.Outlined.CropFree, "Fokus pada daun", "Gunakan satu daun, tidak buram, dan penuhi area foto.")
         }
-        InfoBox(Icons.Outlined.Info, "Model mengenali 3 penyakit saja. Model ini belum dapat mengenali daun sehat atau gambar di luar ketiga kelas.")
+        InfoBox(Icons.Outlined.Info, if (scan.plant == PlantType.JAGUNG) "Model mengenali 3 penyakit saja. Model ini belum dapat mengenali daun sehat atau gambar di luar ketiga kelas." else "Model mengenali 10 kondisi padi. Hasil merupakan dugaan awal, bukan diagnosis pasti.")
     }
 }
 
@@ -277,7 +284,7 @@ private fun ResultCard(prediction: Prediction, onRetake: (() -> Unit)? = null) {
             GuideLine(Icons.Outlined.Info, "Kapan perlu bantuan",
                 "Jika bercak bertambah atau muncul di beberapa tanaman, hubungi penyuluh. " +
                     "Bawa foto dan catatan umur tanaman untuk membantu menentukan penanganan.")
-            GuideLine(Icons.Outlined.Spa, "Pencegahan setelah penyakit dikonfirmasi", disease.prevention)
+            GuideLine(Icons.Outlined.Spa, if (disease == Disease.RICE_HEALTHY) "Perawatan" else "Pencegahan setelah kondisi dikonfirmasi", disease.prevention)
         }
     }
     Panel {
@@ -361,7 +368,7 @@ private fun Guide() {
             "Cocokkan gejala dengan kondisi tanaman. Ambil foto ulang jika hasil belum meyakinkan.")
     }
     SectionLabel("Penyakit yang dikenali")
-    Disease.entries.forEach { disease ->
+    Disease.entries.filter { !it.modelLabel.startsWith("rice_") }.forEach { disease ->
         Panel {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Outlined.Spa, null, tint = Green, modifier = Modifier.size(28.dp))

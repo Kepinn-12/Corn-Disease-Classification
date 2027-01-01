@@ -9,6 +9,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import id.kkn.corndisease.shared.DetectionRecord
 import id.kkn.corndisease.shared.ScanUiState
+import id.kkn.corndisease.shared.PlantType
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -34,6 +35,11 @@ class CornViewModel(application: Application) : AndroidViewModel(application) {
 
     init { refreshHistory() }
 
+    override fun onCleared() {
+        classifier.close()
+        super.onCleared()
+    }
+
     fun receivePhoto(uri: Uri, temporary: File? = null) {
         if (_scan.value.busy) { temporary?.delete(); return }
         val previous = _scan.value
@@ -42,7 +48,7 @@ class CornViewModel(application: Application) : AndroidViewModel(application) {
             try {
                 val loaded = imageReader.read(uri)
                 photo = loaded
-                _scan.value = ScanUiState(image = loaded.asImageBitmap())
+                _scan.value = ScanUiState(plant = previous.plant, image = loaded.asImageBitmap())
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -61,12 +67,14 @@ class CornViewModel(application: Application) : AndroidViewModel(application) {
         _scan.value = previous.copy(busy = true, status = "Menganalisis daun...", error = null)
         viewModelScope.launch {
             try {
-                val result = classifier.classify(image)
+                val result = classifier.classify(image, previous.plant)
                 _scan.value = previous.copy(prediction = result, busy = false, status = "", error = null)
                 val record = DetectionRecord(
                     id = UUID.randomUUID().toString(),
                     timeText = SimpleDateFormat("dd MMM yyyy · HH:mm", Locale("id", "ID")).format(Date()),
-                    prediction = result
+                    prediction = result,
+                    timestampMillis = System.currentTimeMillis(),
+                    classId = result.best.disease.modelLabel
                 )
                 try {
                     _history.value = repository.add(record)
@@ -91,10 +99,16 @@ class CornViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun selectPlant(plant: PlantType) {
+        if (_scan.value.busy || _scan.value.plant == plant) return
+        photo = null
+        _scan.value = ScanUiState(plant = plant)
+    }
+
     fun reset() {
         if (_scan.value.busy) return
         photo = null
-        _scan.value = ScanUiState()
+        _scan.value = ScanUiState(plant = _scan.value.plant)
     }
 
     fun showError(message: String) {

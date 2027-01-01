@@ -1,0 +1,852 @@
+Act as a Senior Android Engineer, Kotlin Multiplatform
+Developer, and On-Device Machine Learning Engineer.
+
+You are working inside an EXISTING Android application:
+
+Corn-Disease-Classification
+Project: KKN-Corn-Disease
+
+This application is part of an Indonesian university
+community service program (KKN).
+
+The application already supports offline corn disease
+classification using a trained TensorFlow Lite model.
+
+I have successfully trained a new rice disease classification
+model using MobileNetV3Small and exported it into TFLite.
+
+The rice model is already placed inside the Android project.
+
+Your task is to fully integrate the existing rice model
+into the existing application.
+
+IMPLEMENT THE ACTUAL SOURCE CODE.
+
+Do not stop after analysis or recommendations.
+
+# EXISTING TECHNOLOGY STACK
+
+- Kotlin Multiplatform
+- Compose Multiplatform
+- Jetpack Compose
+- Android
+- LiteRT / TensorFlow Lite
+- Local storage
+- Offline inference
+- Camera integration
+- Android Photo Picker
+
+Inspect the actual repository before making changes.
+
+# EXISTING MODEL ASSETS
+
+The following files already exist.
+
+composeApp/src/androidMain/assets/
+├── corn/
+│   ├── corn_disease.tflite
+│   └── labels.txt
+└── rice/
+    ├── model.tflite
+    ├── labels.txt
+    └── metadata.json
+
+Runtime asset paths:
+
+CORN MODEL:
+corn/corn_disease.tflite
+
+CORN LABELS:
+corn/labels.txt
+
+RICE MODEL:
+rice/model.tflite
+
+RICE LABELS:
+rice/labels.txt
+
+RICE METADATA:
+rice/metadata.json
+
+Use these exact existing paths.
+
+Do not create an additional models directory.
+
+Do not rename model files.
+
+Do not relocate existing assets.
+
+Do not overwrite trained models.
+
+Do not retrain either model.
+
+# CRITICAL UI/UX PRESERVATION RULES
+
+The existing UI/UX was created by another team member.
+
+My responsibility is integrating additional plant
+classification capabilities.
+
+STRICT REQUIREMENTS:
+
+- Do not redesign the application.
+- Do not change the application branding.
+- Do not change the application name.
+- Do not change existing colors.
+- Do not change typography.
+- Do not change icons.
+- Do not change animations.
+- Do not change spacing.
+- Do not change padding.
+- Do not change existing layouts.
+- Do not change navigation behavior.
+- Do not create unnecessary new screens.
+- Do not restructure unrelated UI components.
+- Do not remove existing features.
+- Do not rewrite the entire application.
+- Do not modify unrelated files.
+- Do not change the existing package name.
+- Do not change the application ID.
+
+The existing plant selection mechanism must be reused.
+
+A previous implementation already introduced a selection
+between Jagung and Padi.
+
+Currently, Padi may display a message indicating that the
+model is unavailable.
+
+Replace that temporary limitation with actual rice inference
+when valid model assets are present.
+
+Only modify UI bindings, dynamic text, and state handling
+when required for functional rice support.
+
+Preserve the existing visual appearance.
+
+# PHASE 1 — ANALYZE EXISTING IMPLEMENTATION
+
+Inspect the actual project structure.
+
+Pay particular attention to:
+
+- MainActivity.kt
+- CornViewModel.kt
+- CornApp.kt
+- ScanUiState.kt
+- Existing classification classes
+- Existing TensorFlow Lite implementation
+- Existing image preprocessing
+- Existing plant selection state
+- Existing prediction result models
+- Existing disease information
+- Existing prediction history
+- Existing local storage
+- Existing camera implementation
+- Existing gallery implementation
+- Existing dependency configuration
+
+These filenames are based on previous implementation
+reports. Inspect actual files before editing.
+
+Find all hardcoded references to:
+
+- corn
+- jagung
+- corn_disease.tflite
+- corn/labels.txt
+- Three-class output tensors
+- Corn-specific disease names
+- Corn-specific prediction results
+- Rice model unavailable messages
+
+Determine which components need to become plant-aware.
+
+Preserve all existing uncommitted user changes.
+
+Perform a concise audit, then proceed immediately with
+implementation.
+
+# PHASE 2 — INSPECT THE ACTUAL RICE MODEL
+
+Read:
+
+composeApp/src/androidMain/assets/rice/metadata.json
+
+Read:
+
+composeApp/src/androidMain/assets/rice/labels.txt
+
+Inspect the real rice model tensor configuration using
+the available LiteRT interpreter or compatible tooling.
+
+Expected rice model contract:
+
+Architecture:
+MobileNetV3Small
+
+Training dataset:
+Mendeley Rice Leaf Disease Dataset
+
+Approximate internal evaluation:
+Macro F1-score: 89.94%
+Keras/TFLite prediction agreement: 99.85%
+
+These metrics are reference information only.
+
+Do not display them as prediction confidence.
+
+Expected model input:
+
+- Shape: [1, 224, 224, 3]
+- Data type: FLOAT32
+- Color order: RGB
+- Pixel values: 0-255
+- Resize policy: Direct stretch with bilinear interpolation
+- Normalization: Inside the model
+
+Expected model output:
+
+- Shape: [1, 10]
+- Data type: FLOAT32
+- Activation: Softmax
+- Output: Classification probability scores
+
+The model uses Float16 weight optimization with expected
+Float32 input and output interfaces.
+
+The actual model tensors and metadata are authoritative.
+
+Validate:
+
+- Model file existence
+- Model readability
+- Model checksum when provided
+- Input tensor shape
+- Input tensor data type
+- Output tensor shape
+- Output tensor data type
+- Label count
+- Label ordering
+- Metadata consistency
+
+Do not silently assume incorrect tensor configurations.
+
+If metadata and actual model tensors disagree, report the
+exact discrepancy and preserve working corn functionality.
+
+# PHASE 3 — IMPLEMENT MULTI-PLANT MODEL ROUTING
+
+Extend the existing architecture to support plant-specific
+classification models.
+
+Reuse existing classes when possible.
+
+Possible components:
+
+- PlantType
+- PlantModelConfig
+- PlantModelRegistry
+- PlantClassifier
+- ModelManager
+- PredictionResult
+- DiseaseRepository
+
+Do not introduce unnecessary abstractions.
+
+Expected plant identifiers:
+
+CORN
+RICE
+
+Expected display names:
+
+CORN = Jagung
+RICE = Padi
+
+Implement dynamic model selection.
+
+When Jagung is selected:
+
+- Load corn/corn_disease.tflite
+- Load corn/labels.txt
+- Use existing corn preprocessing
+- Preserve existing corn prediction behavior
+- Preserve existing corn disease information
+
+When Padi is selected:
+
+- Load rice/model.tflite
+- Load rice/labels.txt
+- Read rice/metadata.json
+- Use rice-specific preprocessing
+- Execute actual rice inference
+- Decode rice-specific labels
+- Retrieve rice-specific condition information
+- Display results using existing result components
+
+Do not hardcode a shared output size of 3.
+
+The corn model currently has 3 classes.
+
+The rice model has 10 classes.
+
+Read the actual output tensor dimensions dynamically.
+
+Never use the corn model to classify rice images.
+
+Never use rice labels to decode corn predictions.
+
+Never use corn disease metadata to display rice results.
+
+# PHASE 4 — IMPLEMENT RICE IMAGE PREPROCESSING
+
+Implement preprocessing that exactly matches rice model
+training.
+
+Required steps:
+
+1. Decode the input image.
+2. Correct EXIF orientation where required.
+3. Convert the image to RGB.
+4. Resize directly to 224x224.
+5. Use bilinear interpolation.
+6. Read red, green and blue channels in RGB order.
+7. Convert each channel to Float32.
+8. Preserve the original 0-255 pixel range.
+9. Populate the input tensor.
+10. Run inference.
+
+IMPORTANT:
+
+The rice model already contains internal normalization.
+
+DO NOT divide pixels by 255.
+
+DO NOT apply MobileNet normalization again.
+
+DO NOT convert RGB into BGR.
+
+DO NOT apply additional mean subtraction.
+
+DO NOT use an arbitrary center crop if the metadata
+specifies stretch resizing.
+
+Use a direct ByteBuffer with native byte order when
+compatible with the existing interpreter.
+
+Expected input buffer size:
+
+1 * 224 * 224 * 3 * 4 bytes
+
+Ensure the buffer is correctly rewound before inference.
+
+Do not change the existing corn preprocessing without
+evidence that it is incorrect.
+
+# PHASE 5 — IMPLEMENT RICE INFERENCE
+
+Implement actual on-device offline inference using the
+existing LiteRT dependency.
+
+Requirements:
+
+- Load the selected model.
+- Allocate correct input and output buffers.
+- Run the interpreter.
+- Read all output scores.
+- Verify finite output values.
+- Validate probability semantics.
+- Determine the highest-scoring class.
+- Retrieve its canonical label.
+- Map it to an Indonesian display name.
+- Preserve the corresponding confidence score.
+
+The rice model already produces Softmax scores.
+
+Do not apply Softmax a second time.
+
+Do not multiply confidence scores twice.
+
+Do not fabricate confidence scores.
+
+Do not hardcode prediction results.
+
+Do not return dummy classifications.
+
+Do not implement random fallback predictions.
+
+All results must originate from actual model inference.
+
+# PHASE 6 — RICE LABEL MAPPING
+
+Read labels directly from the existing rice/labels.txt.
+
+Preserve the exact order of labels.
+
+Do not alphabetically reorder the labels after loading.
+
+Expected canonical labels and Indonesian display names:
+
+rice_bacterial_leaf_blight
+-> Hawar Daun Bakteri
+
+rice_brown_spot
+-> Bercak Cokelat
+
+rice_healthy
+-> Padi Sehat
+
+rice_leaf_blast
+-> Blas Daun
+
+rice_leaf_scald
+-> Lepuh Daun
+
+rice_narrow_brown_spot
+-> Bercak Cokelat Sempit
+
+rice_neck_blast
+-> Blas Leher
+
+rice_hispa
+-> Serangan Hispa Padi
+
+rice_sheath_blight
+-> Hawar Pelepah
+
+rice_tungro
+-> Tungro
+
+Validate these expected identifiers against the actual
+labels.txt file.
+
+The actual labels.txt order remains authoritative.
+
+Handle any UTF-8 BOM, blank lines and whitespace safely.
+
+Use canonical label identifiers for internal logic.
+
+Use Indonesian text for user-facing information.
+
+# PHASE 7 — RICE DISEASE INFORMATION
+
+Inspect how existing corn disease information is stored.
+
+Extend the same mechanism to support rice conditions.
+
+Reuse the existing data structures and visual components.
+
+Provide local information for all supported rice labels.
+
+Include applicable existing fields such as:
+
+- Condition identifier
+- Plant identifier
+- Indonesian condition name
+- Description
+- Symptoms
+- Causes
+- Prevention
+- Recommended initial actions
+- Relevant plant part
+- Reference sources
+
+Use clear and simple Indonesian suitable for farmers.
+
+Use verified agricultural references from credible sources
+such as:
+
+- Kementerian Pertanian Republik Indonesia
+- International Rice Research Institute
+- Official agricultural extension publications
+
+Do not invent references.
+
+Do not invent pesticide dosages.
+
+Do not present image classification as a definitive
+laboratory diagnosis.
+
+Do not classify healthy plants as diseased.
+
+Treat rice_hispa as pest damage.
+
+Treat rice_healthy as a healthy condition.
+
+For Neck Blast and Sheath Blight, account for the relevant
+plant part when presenting existing guidance information.
+
+If references cannot be verified, do not fabricate
+treatment recommendations.
+
+Store all information locally so it works offline.
+
+Preserve the existing corn information.
+
+# PHASE 8 — CONNECT EXISTING CAMERA AND GALLERY
+
+Integrate rice classification with all existing image
+input methods.
+
+When the user selects Padi:
+
+Camera:
+- Capture image using existing camera implementation.
+- Process captured image.
+- Run rice classification.
+- Display rice prediction results.
+
+Gallery:
+- Use existing Android Photo Picker.
+- Process selected image.
+- Run rice classification.
+- Display rice prediction results.
+
+When the user selects Jagung:
+
+- Preserve existing behavior exactly.
+
+Ensure selected plant state is retained while opening
+camera or gallery activities.
+
+Handle activity recreation correctly.
+
+Do not introduce unnecessary permissions.
+
+Do not change camera or gallery UI design.
+
+# PHASE 9 — UPDATE EXISTING VIEWMODEL AND STATE
+
+Inspect CornViewModel.kt and ScanUiState.kt.
+
+Implement plant-aware state management while preserving
+the existing public behavior.
+
+Requirements:
+
+- Maintain the currently selected plant.
+- Associate every inference request with a plant ID.
+- Associate every prediction result with a plant ID.
+- Prevent stale predictions.
+- Preserve loading indicators.
+- Preserve existing error handling.
+- Clear incompatible prediction state when switching plants.
+- Prevent mixed corn and rice results.
+- Preserve the existing processing guard.
+
+If the user selects Padi after scanning Jagung,
+do not display previous corn prediction information as
+rice information.
+
+Run inference outside the main UI thread.
+
+Use existing coroutine and lifecycle patterns.
+
+Do not introduce Android-only types inside commonMain.
+
+Respect Kotlin Multiplatform source-set boundaries.
+
+# PHASE 10 — PREDICTION HISTORY
+
+Inspect the existing local history storage.
+
+Extend it to support multiple plants.
+
+Every new prediction record should retain:
+
+- Stable plant identifier
+- Canonical class identifier
+- Prediction score
+- Image reference
+- Timestamp
+- Model version when supported
+
+Preserve the existing history data.
+
+For legacy history records that do not include a plant ID,
+treat them as corn records when consistent with the existing
+implementation.
+
+Implement backward-compatible database or serialization
+migration if required.
+
+Do not clear existing application data.
+
+Do not use destructive migration.
+
+Do not modify history screen styling.
+
+Ensure opening an old corn prediction still works.
+
+Ensure opening a rice prediction displays rice-specific
+information.
+
+# PHASE 11 — REMOVE TEMPORARY RICE DISABLEMENT
+
+Search for temporary implementation guards such as:
+
+- Model padi belum tersedia
+- Rice model not available
+- Rice is not implemented
+- Unsupported plant
+- Coming soon
+- Temporary rice placeholder
+- Hardcoded false rice availability
+- Early returns for PlantType.RICE
+
+Replace temporary rice disablement with actual asset
+validation and inference.
+
+Rice should become available automatically when all
+required model assets are present and valid.
+
+Do not simply remove every safety check.
+
+Retain appropriate error handling if a model is genuinely
+missing or corrupted.
+
+# PHASE 12 — PERFORMANCE AND RESOURCE MANAGEMENT
+
+Ensure efficient model loading.
+
+Requirements:
+
+- Lazy initialization.
+- Avoid unnecessary simultaneous model loading.
+- Avoid repeated interpreter creation for every prediction.
+- Release unused interpreter resources safely.
+- Prevent memory leaks.
+- Reuse buffers where appropriate.
+- Ensure inference thread safety.
+- Prevent concurrent interpreter access.
+- Avoid excessive bitmap memory allocation.
+- Avoid blocking the main thread.
+- Handle image orientation.
+- Handle repeated plant switching.
+- Prevent application crashes.
+
+Prefer CPU inference using the existing LiteRT execution
+configuration.
+
+Do not introduce unnecessary GPU delegates or dependencies.
+
+Preserve the current project's dependency versions wherever
+possible.
+
+# PHASE 13 — OFFLINE AND PRIVACY REQUIREMENTS
+
+All classification must work offline.
+
+Do not add:
+
+- Roboflow API calls
+- Google Colab dependencies
+- Python runtime
+- Cloud inference
+- Remote database requirements
+- Online authentication
+- External image upload
+- New internet requirements
+
+All model assets must be bundled locally.
+
+All disease information must remain locally accessible.
+
+Farmer photographs must remain on the device.
+
+# PHASE 14 — ERROR HANDLING
+
+Handle gracefully:
+
+- Missing model files
+- Corrupted model assets
+- Invalid tensors
+- Invalid output dimensions
+- Empty labels
+- Incorrect label count
+- Image decoding failures
+- Corrupted images
+- Cancelled camera requests
+- Cancelled gallery requests
+- Inference failures
+- Unexpected numerical values
+
+Reuse existing dialogs, snackbars and error components.
+
+Do not introduce new visual designs.
+
+Do not invent arbitrary confidence thresholds.
+
+Do not claim that a high prediction score proves an
+accurate diagnosis.
+
+Do not claim reliable rejection of non-rice images without
+supporting validation.
+
+The user manually selects the plant type.
+
+# PHASE 15 — AUTOMATED TESTING
+
+Implement relevant tests compatible with the existing
+project infrastructure.
+
+Required scenarios:
+
+1. Corn model loads successfully.
+2. Rice model loads successfully.
+3. Corn uses corn labels.
+4. Rice uses rice labels.
+5. Corn produces the expected three scores.
+6. Rice produces the expected ten scores.
+7. Rice label order matches labels.txt.
+8. Rice preprocessing preserves RGB 0-255.
+9. Rice preprocessing avoids double normalization.
+10. Changing plant updates the correct model.
+11. Rice results cannot overwrite pending corn requests.
+12. Corn results cannot overwrite pending rice requests.
+13. Prediction history preserves plant IDs.
+14. Legacy corn history remains readable.
+15. Missing rice model does not break corn functionality.
+16. Repeated inference does not leak interpreter resources.
+17. Rice model output is not passed through Softmax twice.
+
+Use Android instrumentation tests when real Android
+assets and the interpreter are required.
+
+Use unit tests for pure Kotlin logic.
+
+Do not generate fake trained model files.
+
+Do not claim tests passed unless executed.
+
+# PHASE 16 — BUILD AND VALIDATION
+
+Inspect available Gradle tasks.
+
+Use the existing Gradle Wrapper.
+
+Run applicable commands such as:
+
+.\gradlew.bat :composeApp:assembleDebug
+
+.\gradlew.bat :composeApp:testDebugUnitTest
+
+.\gradlew.bat :composeApp:lintDebug
+
+When a device is available, run applicable connected
+Android tests.
+
+Inspect the generated APK to confirm both model assets
+are packaged correctly.
+
+Verify that:
+
+- corn/corn_disease.tflite exists.
+- corn/labels.txt exists.
+- rice/model.tflite exists.
+- rice/labels.txt exists.
+- rice/metadata.json exists.
+
+Check whether the current model loading implementation
+requires uncompressed assets.
+
+If memory-mapped asset loading requires noCompress,
+configure it using the project's existing Android Gradle
+Plugin syntax or use a compatible buffered-loading
+implementation.
+
+Do not change Gradle, Kotlin or Android SDK versions
+without a verified technical requirement.
+
+If Gradle dependency downloads are blocked, attempt
+appropriate offline build verification.
+
+Continue implementing all independent source code even
+if compilation is unavailable.
+
+# PHASE 17 — FINAL CODE REVIEW
+
+Before finishing:
+
+- Inspect git diff.
+- Review every modified file.
+- Remove unnecessary changes.
+- Ensure original corn assets remain unchanged.
+- Ensure rice assets remain unchanged.
+- Ensure no accidental UI redesign occurred.
+- Ensure no temporary fake prediction logic exists.
+- Ensure no unnecessary dependencies were introduced.
+- Ensure all source files use UTF-8 encoding.
+- Ensure all core rice inference functions are implemented.
+
+Do not commit or push automatically.
+
+# ACCEPTANCE CRITERIA
+
+The implementation is complete when:
+
+[ ] Existing application appearance is preserved.
+[ ] Existing Jagung/Padi selection works.
+[ ] Corn prediction remains functional.
+[ ] Rice prediction is enabled.
+[ ] Rice uses rice/model.tflite.
+[ ] Rice uses rice/labels.txt.
+[ ] Rice metadata is validated.
+[ ] Rice supports all actual model classes.
+[ ] Camera supports rice classification.
+[ ] Gallery supports rice classification.
+[ ] Existing result screen displays rice predictions.
+[ ] Rice disease information is available locally.
+[ ] Prediction history supports both plants.
+[ ] Application supports offline inference.
+[ ] No existing user data is deleted.
+[ ] No trained model assets are modified.
+[ ] Android project compiles successfully where possible.
+
+# FINAL RESPONSE FORMAT
+
+Respond in Indonesian.
+
+Provide a concise report containing:
+
+1. Existing implementation analysis.
+2. Actual model tensor configuration.
+3. Files created.
+4. Files modified.
+5. Corn classification preservation.
+6. Rice inference implementation.
+7. Label mapping.
+8. History compatibility.
+9. Build results.
+10. Tests performed.
+11. Remaining unverified functionality.
+12. Exact Android Studio testing instructions.
+
+Clearly separate:
+
+IMPLEMENTED
+VERIFIED
+UNVERIFIED
+BLOCKED
+
+# FINAL EXECUTION INSTRUCTION
+
+The trained rice model is ALREADY AVAILABLE.
+
+Do not ask me to train another model.
+
+Do not create Machine Learning training scripts.
+
+Do not request dataset ZIP files.
+
+Focus entirely on integrating existing trained assets
+into the existing Android application.
+
+Implement the actual Kotlin source code immediately.
+
+Do not stop after generating a plan.
+
+Do not stop after completing an audit.
+
+Complete all feasible integration tasks in this session.

@@ -3,6 +3,7 @@ package id.kkn.corndisease
 import android.content.Context
 import android.graphics.Bitmap
 import id.kkn.corndisease.shared.Disease
+import id.kkn.corndisease.shared.PlantType
 import id.kkn.corndisease.shared.Prediction
 import id.kkn.corndisease.shared.makePrediction
 import kotlinx.coroutines.Dispatchers
@@ -13,6 +14,8 @@ import java.io.FileInputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.channels.FileChannel
+import java.security.MessageDigest
+import org.json.JSONObject
 import kotlin.math.floor
 
 /**
@@ -20,32 +23,78 @@ import kotlin.math.floor
  * Do not externally normalize: the Keras MobileNetV3 model includes its preprocessing.
  */
 internal class LiteRtCornClassifier(private val context: Context) {
-    suspend fun classify(bitmap: Bitmap): Prediction = withContext(Dispatchers.Default) {
-        val labels = context.assets.open("labels.txt").bufferedReader().use { reader ->
-            reader.readLines().map(String::trim).filter(String::isNotEmpty)
-        }
-        check(labels == Disease.entries.map { it.modelLabel }) { "Urutan label tidak cocok dengan model." }
+    private var interpreter: Interpreter? = null
+    private var loadedPlant: PlantType? = null
+    private var labels: List<String> = emptyList()
 
-        val model = context.assets.openFd("corn_disease.tflite").use { asset ->
+    suspend fun classify(bitmap: Bitmap, plant: PlantType): Prediction = withContext(Dispatchers.Default) {
+        synchronized(this@LiteRtCornClassifier) {
+            if (loadedPlant != plant) load(plant)
+            val output = Array(1) { FloatArray(labels.size) }
+            checkNotNull(interpreter).run(rgbFloatBuffer(bitmap), output)
+            makePrediction(labels, output[0])
+        }
+    }
+
+    private fun load(plant: PlantType) {
+        interpreter?.close()
+        interpreter = null
+        loadedPlant = null
+        val prefix = if (plant == PlantType.JAGUNG) "corn" else "rice"
+        val newLabels = context.assets.open("$prefix/labels.txt").bufferedReader(Charsets.UTF_8).use { reader ->
+            reader.readLines().map { it.trim().removePrefix("\uFEFF").trim() }.filter { it.isNotEmpty() }
+        }
+        val expected = Disease.entries.filter { it.modelLabel.startsWith("rice_") == (plant == PlantType.PADI) }.map { it.modelLabel }
+        check(newLabels.size == expected.size && newLabels.toSet() == expected.toSet()) { "Label $prefix tidak cocok." }
+        if (plant == PlantType.JAGUNG) check(newLabels == expected) { "Urutan label jagung tidak cocok." }
+        val modelPath = if (plant == PlantType.JAGUNG) "corn/corn_disease.tflite" else "rice/model.tflite"
+        if (plant == PlantType.PADI) validateRiceMetadata(newLabels, modelPath)
+        val model = context.assets.openFd(modelPath).use { asset ->
             FileInputStream(asset.fileDescriptor).channel.use { channel ->
                 channel.map(FileChannel.MapMode.READ_ONLY, asset.startOffset, asset.declaredLength)
             }
         }
-        val options = Interpreter.Options().apply { setNumThreads(2) }
-        Interpreter(model, options).use { interpreter ->
-            interpreter.allocateTensors()
-            check(interpreter.inputTensorCount == 1 && interpreter.outputTensorCount == 1)
-            val inputTensor = interpreter.getInputTensor(0)
-            val outputTensor = interpreter.getOutputTensor(0)
-            check(inputTensor.shape().contentEquals(intArrayOf(1, SIZE, SIZE, 3)))
-            check(inputTensor.dataType() == DataType.FLOAT32)
-            check(outputTensor.shape().contentEquals(intArrayOf(1, labels.size)))
-            check(outputTensor.dataType() == DataType.FLOAT32)
-
-            val output = Array(1) { FloatArray(labels.size) }
-            interpreter.run(rgbFloatBuffer(bitmap), output)
-            makePrediction(labels, output[0])
+        val candidate = Interpreter(model, Interpreter.Options().apply { setNumThreads(2) })
+        try {
+            candidate.allocateTensors()
+            check(candidate.inputTensorCount == 1 && candidate.outputTensorCount == 1)
+            val input = candidate.getInputTensor(0)
+            val output = candidate.getOutputTensor(0)
+            check(input.shape().contentEquals(intArrayOf(1, SIZE, SIZE, 3)) && input.dataType() == DataType.FLOAT32) { "Tensor masukan $prefix tidak sesuai." }
+            check(output.shape().contentEquals(intArrayOf(1, newLabels.size)) && output.dataType() == DataType.FLOAT32) { "Tensor keluaran $prefix tidak sesuai." }
+            labels = newLabels
+            interpreter = candidate
+            loadedPlant = plant
+        } catch (e: Throwable) {
+            candidate.close()
+            throw e
         }
+    }
+
+    private fun validateRiceMetadata(labels: List<String>, modelPath: String) {
+        val metadata = context.assets.open("rice/metadata.json").bufferedReader(Charsets.UTF_8).use { JSONObject(it.readText()) }
+        fun numbers(key: String): List<Int> = metadata.getJSONArray(key).let { a -> (0 until a.length()).map { a.getInt(it) } }
+        val listed = metadata.getJSONArray("labels").let { a -> (0 until a.length()).map { a.getString(it) } }
+        check(metadata.getString("plant_id") == "rice" && listed == labels)
+        check(numbers("input_shape") == listOf(1, 224, 224, 3) && numbers("output_shape") == listOf(1, labels.size))
+        check(metadata.getString("dtype") == "float32" && metadata.getString("color") == "RGB")
+        check(numbers("range") == listOf(0, 255) && metadata.getString("resize") == "stretch_bilinear")
+        check(metadata.getString("normalization") == "internal" && metadata.getString("output") == "softmax")
+        if (metadata.has("sha256")) {
+            val digest = MessageDigest.getInstance("SHA-256")
+            context.assets.open(modelPath).use { stream ->
+                val buffer = ByteArray(65536)
+                while (true) { val n = stream.read(buffer); if (n < 0) break; digest.update(buffer, 0, n) }
+            }
+            val actual = digest.digest().joinToString("") { "%02x".format(it.toInt() and 255) }
+            check(actual.equals(metadata.getString("sha256"), ignoreCase = true)) { "Checksum model padi tidak cocok." }
+        }
+    }
+
+    @Synchronized fun close() {
+        interpreter?.close()
+        interpreter = null
+        loadedPlant = null
     }
 
     /**

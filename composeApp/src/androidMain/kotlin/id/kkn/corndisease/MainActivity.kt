@@ -12,6 +12,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import id.kkn.corndisease.shared.CornApp
+import id.kkn.corndisease.shared.PlantType
 import java.io.File
 
 class MainActivity : ComponentActivity() {
@@ -35,6 +36,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         pendingCamera = savedInstanceState?.getString("camera_file")?.let(::File)
+        savedInstanceState?.getString("selected_plant")?.let { name ->
+            PlantType.entries.firstOrNull { it.name == name }?.let(model::selectPlant)
+        }
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
@@ -45,7 +49,7 @@ class MainActivity : ComponentActivity() {
             val historyError by model.historyError.collectAsState()
             CornApp(scan, history, historyError,
                 onCamera = ::openCamera, onGallery = ::openGallery,
-                onAnalyze = model::analyze, onReset = model::reset,
+                onAnalyze = model::analyze, onReset = model::reset, onSelectPlant = model::selectPlant,
                 onClearHistory = model::clearHistory, onRefreshHistory = model::refreshHistory)
         }
     }
@@ -75,6 +79,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putString("camera_file", pendingCamera?.absolutePath)
+        outState.putString("selected_plant", model.scan.value.plant.name)
         super.onSaveInstanceState(outState)
     }
 }
