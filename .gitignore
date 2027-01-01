@@ -23,3 +23,13 @@ Thumbs.db
 # APK/AAB
 *.apk
 *.aab
+# Dataset, lingkungan, dan hasil pelatihan padi bersifat lokal.
+ml/rice/datasets/
+ml/rice/models/
+ml/rice/reports/
+ml/rice/.venv/
+ml/rice/__pycache__/
+ml/rice/**/__pycache__/
+ml/rice/.env
+
+.gradle-local/

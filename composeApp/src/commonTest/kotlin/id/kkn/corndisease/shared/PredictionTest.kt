@@ -1,6 +1,7 @@
 package id.kkn.corndisease.shared
 
 import kotlin.test.*
+import kotlinx.serialization.decodeFromString
 
 class PredictionTest {
     private val labels = listOf("karat_daun", "bercak_daun_abu_abu", "hawar_daun")
@@ -39,5 +40,28 @@ class PredictionTest {
             assertEquals(label, prediction.best.disease.modelLabel)
             assertEquals(Disease.fromLabel(label), prediction.suggestedDisease)
         }
+    }
+    @Test fun riceScoresRetainOrderAndAreNotSoftmaxedAgain() {
+        val rice = Disease.entries.filter { it.modelLabel.startsWith("rice_") }.map { it.modelLabel }
+        val values = floatArrayOf(.1f, .1f, .1f, .1f, .1f, .1f, .1f, .1f, .1f, .1f)
+        val prediction = makePrediction(rice, values)
+        assertEquals(PlantType.PADI, prediction.plant)
+        assertEquals(rice, prediction.scores.map { it.disease.modelLabel })
+        assertEquals(.1f, prediction.best.probability)
+        assertNotNull(prediction.suggestedDisease)
+    }
+
+    @Test fun legacyHistoryDefaultsToCornAndRiceRoundTrips() {
+        val old = """{"id":"1","timeText":"now","prediction":{"scores":[{"disease":"RUST","probability":1.0}]}}"""
+        val legacy = kotlinx.serialization.json.Json.decodeFromString<DetectionRecord>(old)
+        assertEquals(PlantType.JAGUNG, legacy.prediction.plant)
+        val rice = Disease.entries.filter { it.modelLabel.startsWith("rice_") }.map { it.modelLabel }
+        val record = DetectionRecord("2", "now", makePrediction(rice, FloatArray(10) { .1f }))
+        val json = kotlinx.serialization.json.Json.encodeToString(DetectionRecord.serializer(), record)
+        assertEquals(record, kotlinx.serialization.json.Json.decodeFromString<DetectionRecord>(json))
+    }
+
+    @Test fun rejectsMixedPlants() {
+        assertFails { makePrediction(listOf("karat_daun", "rice_healthy"), floatArrayOf(.5f, .5f)) }
     }
 }

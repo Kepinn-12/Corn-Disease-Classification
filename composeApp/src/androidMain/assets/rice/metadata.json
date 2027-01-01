@@ -1,0 +1,37 @@
+{
+  "plant_id": "rice",
+  "labels": [
+    "rice_bacterial_leaf_blight",
+    "rice_brown_spot",
+    "rice_healthy",
+    "rice_leaf_blast",
+    "rice_leaf_scald",
+    "rice_narrow_brown_spot",
+    "rice_neck_blast",
+    "rice_hispa",
+    "rice_sheath_blight",
+    "rice_tungro"
+  ],
+  "input_shape": [
+    1,
+    224,
+    224,
+    3
+  ],
+  "output_shape": [
+    1,
+    10
+  ],
+  "dtype": "float32",
+  "color": "RGB",
+  "range": [
+    0,
+    255
+  ],
+  "resize": "stretch_bilinear",
+  "normalization": "internal",
+  "output": "softmax",
+  "sha256": "2c2915d50a2b9e20a0a8e0d43c66739d4a85e2d2192ad6799558977aefd3e7b4",
+  "source": "Hasan, Hossain and Biswas, doi:10.17632/n8jpkpfz5p.1. CC BY 4.0. Resized, grouped and used for training.",
+  "status": "experimental"
+}
