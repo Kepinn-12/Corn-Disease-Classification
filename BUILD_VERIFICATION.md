@@ -2,16 +2,16 @@
 
 ## Hasil Fase 1
 
-Pemeriksaan di PowerShell pada 1 Januari 2027 dengan JDK 17, Gradle 8.10.2 dan LiteRT 1.4.1.
+Pemeriksaan di PowerShell pada 2 Januari 2027 dengan JDK 17, Gradle 8.10.2 dan LiteRT 1.4.1.
 
 | Task atau pemeriksaan | Hasil |
 |---|---|
 | `:composeApp:tasks --all` | Tersedia tes unit debug dan release. Tidak ada task mandiri commonTest, allTests, ktlint atau detekt |
-| `:composeApp:testDebugUnitTest` | 60 lulus, 0 gagal, 0 dilewati |
-| `:composeApp:testReleaseUnitTest` | 60 lulus, 0 gagal, 0 dilewati. Kumpulan tes sama dengan debug |
+| `:composeApp:testDebugUnitTest` | 63 lulus, 0 gagal, 0 dilewati |
+| `:composeApp:testReleaseUnitTest` | 63 lulus, 0 gagal, 0 dilewati. Kumpulan tes sama dengan debug |
 | `:composeApp:assembleDebug` | APK debug berhasil dibuat |
 | `:composeApp:lintDebug` | 0 error dan 38 peringatan terkait versi target, plugin, dependensi dan aturan pencadangan |
-| Model dan label | SHA-256 tetap sama. Aset APK cocok dengan sumber. Fungsi `rgbFloatBuffer` dan konstanta RGB sama dengan versi sebelum Fase 1 |
+| Model dan label | Aset APK cocok dengan sumber. Model dan label jagung cocok dengan ZIP. Aset padi tetap sama |
 | Manifest | Flag debuggable hanya di debug. Tidak ada izin internet di kedua varian |
 | Perangkat | Daftar perangkat ADB dan profil emulator kosong. Kamera, galeri, Logcat aktual, inferensi Android dan mode pesawat belum diuji langsung |
 
@@ -46,14 +46,14 @@ Periksa laporan di `composeApp/build/reports/tests/testDebugUnitTest/index.html`
 
 ### Catatan historis sebelum Fase 1
 
-Pemeriksaan lokal pada 1 Januari 2027 mencatat 24/24 tes lulus, APK debug berhasil dibuat dan lint menemukan 0 error serta 38 peringatan. Aset model dalam APK saat itu identik dengan sumber dan tersimpan tanpa kompresi. Tidak ada pengujian perangkat atau pengukuran lapangan pada pemeriksaan terdahulu.
+Pemeriksaan lokal pada 2 Januari 2027 mencatat 24/24 tes lulus, APK debug berhasil dibuat dan lint menemukan 0 error serta 38 peringatan. Aset model dalam APK saat itu identik dengan sumber dan tersimpan tanpa kompresi. Tidak ada pengujian perangkat atau pengukuran lapangan pada pemeriksaan terdahulu.
 
 ## Integritas model
 
-Kedua model TFL3 menggunakan masukan FLOAT32 `[1,224,224,3]`. Keluaran FLOAT32 jagung `[1,3]` dan padi `[1,10]` dihasilkan operator softmax (kode 25). Cocokkan nilai SHA-256 sumber dan kedua entri model dalam APK dengan acuan berikut.
+Kedua model TFL3 menggunakan masukan FLOAT32 `[1,224,224,3]`. Keluaran FLOAT32 jagung `[1,4]` dan padi `[1,10]` dihasilkan operator softmax (kode 25). Cocokkan nilai SHA-256 sumber dan kedua entri model dalam APK dengan acuan berikut.
 
 ```text
-90a5d2ac119bc2feaaa47459eca8ae7d179f54dff24a204b695cdb008289d85f  composeApp/src/androidMain/assets/corn/corn_disease.tflite
+619c50e3fe976dc1ee6c8ff5d88c4df07fdc65d56372c56800d1662d1bc00d41  composeApp/src/androidMain/assets/corn/corn_disease.tflite
 2c2915d50a2b9e20a0a8e0d43c66739d4a85e2d2192ad6799558977aefd3e7b4  composeApp/src/androidMain/assets/rice/model.tflite
 ```
 
@@ -64,7 +64,7 @@ Get-FileHash -Algorithm SHA256 composeApp/src/androidMain/assets/*/*.tflite |
     Format-List Path, Hash
 ```
 
-Hash jagung cocok dengan `corn_results_advanced_resume/assets/corn_disease.tflite` yang tersedia lokal. Laporan [metrik](model-info/advanced_resume/metrics.csv) dan [matriks](model-info/advanced_resume/confusion_matrix.csv) dari direktori ekspor yang sama mencatat 156/170 benar, akurasi 91,76% dan macro F1 91,29%. Ini merupakan hasil evaluasi ekspor terdahulu. Tidak dilakukan pelatihan atau evaluasi ulang dataset. Untuk padi, hash cocok dengan metadata dan belum ada metrik uji independen yang dapat dikonfirmasi.
+Hash jagung cocok dengan `corn_4kelas_float32.tflite` di ZIP pelatihan. Lihat [laporan internal](model-info/corn_4kelas/laporan_klasifikasi.csv). Untuk padi, hash cocok dengan metadata dan belum ada metrik uji independen yang dapat dikonfirmasi.
 
 ## Checklist pengujian manual Fase 1
 
@@ -72,7 +72,7 @@ Semua kotak kosong di bawah masih perlu diuji di perangkat. Gunakan instalasi uj
 
 ### A. Foto tanaman yang sesuai
 
-- [ ] Jagung berdaun hijau, berpenyakit, menguning dan kering. Catat bila jagung sehat mendapat dugaan penyakit karena belum ada kelas jagung sehat.
+- [ ] Jagung berdaun hijau, berpenyakit, menguning dan kering. Periksa hasil Daun Sehat, perawatan rutin dan riwayat tiga kelas lama.
 - [ ] Padi berdaun hijau, berpenyakit dan menguning. Bandingkan foto helai daun, pelepah dan leher malai.
 - [ ] Daun dengan bercak cokelat, bagian putih atau sedikit warna hijau. Uji foto jarak dekat dan foto dengan latar lebar.
 - [ ] Periksa apakah ada foto relevan yang ditolak, hanya mendapat peringatan atau menghasilkan prediksi meragukan. Bedakan masalah kualitas dari kesalahan klasifikasi penyakit.

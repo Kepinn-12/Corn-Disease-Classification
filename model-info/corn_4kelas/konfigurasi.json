@@ -1,0 +1,36 @@
+{
+  "dataset": "smaranjitghose/corn-or-maize-leaf-disease-dataset/versions/1",
+  "labels": [
+    "Common_Rust",
+    "Gray_Leaf_Spot",
+    "Blight",
+    "Healthy"
+  ],
+  "seed": 42,
+  "image_size": 224,
+  "input_dtype": "float32",
+  "input_range": [
+    0,
+    255
+  ],
+  "color": "RGB",
+  "resize": "bilinear stretch",
+  "output": "softmax",
+  "tflite_max_abs_difference": 1.1920928955078125e-06,
+  "tflite_argmax_matches": 32,
+  "tflite_samples": 32,
+  "tensorflow": "2.22.0",
+  "selected_checkpoint": "checkpoint_finetune.keras",
+  "validation_loss_head": 0.16905330121517181,
+  "validation_loss_finetune": 0.14354446530342102,
+  "class_weights": {
+    "0": 0.7999401913875598,
+    "1": 1.8271857923497268,
+    "2": 0.91484268125855,
+    "3": 0.9012803234501348
+  },
+  "phash_distance": 4,
+  "num_conflict_files": 6,
+  "accuracy": 0.9354838709677419,
+  "macro_f1": 0.9169612250482166
+}

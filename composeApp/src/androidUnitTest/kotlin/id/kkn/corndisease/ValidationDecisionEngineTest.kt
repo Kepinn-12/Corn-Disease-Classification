@@ -184,7 +184,7 @@ class ValidationDecisionEngineTest {
         val check = custom.inspect(image, corn)
         val state = ScanUiState(corn).inspected(check)
         val failures = listOf<(PlantType) -> Prediction>(
-            { error("model load failed") }, { throw UnsatisfiedLinkError() }, { prediction(rice) },
+            { throw java.io.FileNotFoundException("corn/labels.txt") }, { error("model load failed") }, { throw UnsatisfiedLinkError() }, { prediction(rice) },
             { makePrediction(emptyList(), floatArrayOf()) }, { Prediction(listOf(DiseaseScore(Disease.RUST, 1f))) },
         )
         for (failure in failures) {
