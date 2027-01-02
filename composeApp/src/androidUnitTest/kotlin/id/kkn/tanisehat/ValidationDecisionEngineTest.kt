@@ -1,6 +1,6 @@
-package id.kkn.corndisease
+package id.kkn.tanisehat
 
-import id.kkn.corndisease.shared.*
+import id.kkn.tanisehat.shared.*
 import kotlin.test.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -19,6 +19,23 @@ class ValidationDecisionEngineTest {
     private val engine = ValidationDecisionEngine()
     private val warning = LeafValidator { _, _ ->
         LeafValidationResult.Uncertain(null, listOf(ValidationReason.APPEARANCE))
+    }
+
+    @Test fun legacyThreeClassHistorySurvivesRiceAppendAndDuplicate() {
+        val raw = """[{"id":"legacy","timeText":"12:00","prediction":{"scores":[
+            {"disease":"RUST","probability":0.95},
+            {"disease":"GRAY_LEAF_SPOT","probability":0.03},
+            {"disease":"BLIGHT","probability":0.02}]}}]"""
+        val original = Json.decodeFromString<List<DetectionRecord>>(raw)
+        val record = DetectionRecord("rice", "13:00", prediction(rice),
+            validationStatus = ValidationStatus.ACCEPTED)
+        val combined = historyWith(original, record)
+        val saved = Json.encodeToString(kotlinx.serialization.builtins.ListSerializer(DetectionRecord.serializer()), combined)
+        val restored = Json.decodeFromString<List<DetectionRecord>>(saved)
+        assertEquals(listOf(record, original.single()), historyWith(restored, record))
+        assertEquals(corn, restored.last().prediction.plant)
+        assertEquals(Disease.RUST, restored.last().prediction.best.disease)
+        assertEquals(ValidationStatus.ACCEPTED, restored.last().displayStatus)
     }
 
     private fun prediction(plant: PlantType, top: Float = .95f): Prediction {

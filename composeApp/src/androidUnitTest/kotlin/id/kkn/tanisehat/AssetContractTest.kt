@@ -1,7 +1,7 @@
-package id.kkn.corndisease
+package id.kkn.tanisehat
 
-import id.kkn.corndisease.shared.Disease
-import id.kkn.corndisease.shared.PlantType
+import id.kkn.tanisehat.shared.Disease
+import id.kkn.tanisehat.shared.PlantType
 import java.io.File
 import java.nio.ByteOrder
 import java.security.MessageDigest
