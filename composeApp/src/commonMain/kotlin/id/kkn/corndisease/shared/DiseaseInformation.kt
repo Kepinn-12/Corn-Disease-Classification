@@ -63,6 +63,18 @@ private val catalog = mapOf(
         consult = "Segera bila kerusakan cepat naik ke daun atas sebelum berbunga atau penyebabnya belum jelas.",
         references = listOf("University of Minnesota Extension · Northern corn leaf blight (contoh hawar)\n${UMN}northern-corn-leaf-blight"),
     ),
+    Disease.CORN_HEALTHY to DiseaseInformation(
+        parts = "Bagian daun jagung yang terlihat pada foto",
+        description = "Daun jagung pada foto terlihat sehat berdasarkan pemeriksaan model.",
+        cause = "Satu foto belum cukup untuk memastikan seluruh tanaman sehat.",
+        signs = "Perhatikan apakah warna daun merata dan apakah ada bercak, bintil atau bagian yang mengering.",
+        inspect = "Lihat kedua sisi daun. Bandingkan daun atas dan bawah dengan tanaman di sekitarnya.",
+        firstStep = "Tetap periksa tanaman secara rutin. Foto kembali jika muncul perubahan.",
+        care = "Lanjutkan perawatan sesuai kebutuhan tanaman dan kondisi lahan setempat.",
+        prevention = "Periksa beberapa titik di lahan dan catat perubahan pada daun.",
+        consult = "Hubungi penyuluh jika muncul gejala baru, meluas atau tidak dikenali aplikasi.",
+        references = listOf("University of Minnesota Extension · Pemeriksaan bercak daun jagung\n${UMN}gray-leaf-spot-on-corn"),
+    ),
     Disease.RICE_BACTERIAL to DiseaseInformation(
         parts = "Ujung dan tepi daun, terutama pada rumpun yang layu",
         description = "Hawar daun bakteri mengeringkan helai daun dan dapat menyebabkan bibit layu.",

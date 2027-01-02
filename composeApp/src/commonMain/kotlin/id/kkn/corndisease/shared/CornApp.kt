@@ -27,6 +27,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
@@ -238,7 +239,7 @@ private fun Header() {
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text("JagungSehat", fontWeight = FontWeight.Bold, fontSize = 21.sp, lineHeight = 26.sp, color = Ink)
-                Text("KKN · Deteksi penyakit jagung dan padi", fontSize = 13.sp, lineHeight = 18.sp, color = Quiet)
+                Text("KKN · Pemeriksaan jagung dan padi", fontSize = 13.sp, lineHeight = 18.sp, color = Quiet)
             }
             Surface(shape = RoundedCornerShape(50), color = Leaf) {
                 Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -253,14 +254,21 @@ private fun Header() {
 }
 
 private val PlantType.coverage get() = when (this) {
-    PlantType.JAGUNG -> "Model membandingkan 3 penyakit daun jagung. Belum ada kelas jagung sehat."
-    PlantType.PADI -> "Model membandingkan 10 kondisi padi, meliputi 8 penyakit, 1 hama dan 1 kondisi sehat."
+    PlantType.JAGUNG -> "Model membandingkan ${Disease.forPlant(this).size} kondisi daun jagung, termasuk Daun Sehat."
+    PlantType.PADI -> "Model membandingkan ${Disease.forPlant(this).size} kondisi padi, meliputi 8 penyakit, 1 hama dan 1 kondisi sehat."
 }
 
-private val PlantType.photoTip get() = when (this) {
-    PlantType.JAGUNG -> "Posisikan daun jagung di tengah. Gunakan cahaya cukup dan fokuskan kamera pada tepi bercak."
-    PlantType.PADI -> "Posisikan daun padi di tengah dengan cahaya cukup. Fokuskan kamera pada gejala, pelepah dekat air atau leher malai sesuai bagian yang diperiksa."
+internal val PlantType.photoTip get() = when (this) {
+    PlantType.JAGUNG -> "Dekatkan kamera hingga bagian daun jagung yang diperiksa memenuhi bingkai."
+    PlantType.PADI -> "Dekatkan kamera hingga bagian daun padi yang diperiksa memenuhi bingkai. Untuk gejala pada pelepah bawah atau leher malai, arahkan kamera ke bagian tersebut."
 }
+
+internal val PlantType.previewTip get() = when (this) {
+    PlantType.JAGUNG -> "Pastikan permukaan daun jagung terlihat jelas, tajam, dan memenuhi sebagian besar foto."
+    PlantType.PADI -> "Pastikan daun padi atau bagian yang diperiksa terlihat jelas dan tajam."
+}
+
+private const val FOCUS_TIP = "Gunakan cahaya yang cukup. Mundur sedikit jika kamera sulit fokus dan kurangi latar belakang yang terlihat."
 
 private const val FIELD_NOTE = "Daun kuning, layu atau kering juga bisa disebabkan kekurangan air atau gangguan hara. " +
     "Aplikasi belum mengenali kekeringan. Konfirmasikan gejala dengan penyuluh sebelum bertindak. Jangan menyemprot hanya berdasarkan foto."
@@ -302,11 +310,13 @@ private fun PhotoActions(onCamera: () -> Unit, onGallery: () -> Unit, retry: Boo
 
 @Composable
 private fun Home(
-    scan: ScanUiState, onCamera: () -> Unit, onGallery: () -> Unit, onAnalyze: (Boolean) -> Unit,
+    scan: ScanUiState, launchCamera: () -> Unit, onGallery: () -> Unit, onAnalyze: (Boolean) -> Unit,
     onDismissDialog: () -> Unit, onReset: () -> Unit, onSelectPlant: (PlantType) -> Unit, onHistory: () -> Unit,
     onGuide: () -> Unit, onOpen: (Disease) -> Unit,
 ) {
     val plant = scan.plant
+    var showCameraGuide by rememberSaveable(plant) { mutableStateOf(false) }
+    val onCamera: () -> Unit = { showCameraGuide = true }
     val name = plant.displayName
     val check = scan.validation
     val result = scan.decision
@@ -327,6 +337,7 @@ private fun Home(
             Image(scan.image, contentDescription = "Foto $name yang dipilih",
                 modifier = Modifier.fillMaxWidth().heightIn(min = 160.dp, max = if (scan.prediction == null) 280.dp else 190.dp)
                     .clip(RoundedCornerShape(16.dp)).background(Cream), contentScale = ContentScale.Fit)
+            if (!scan.busy && scan.prediction == null) Text(plant.previewTip, color = Ink)
         }
         if (scan.busy) {
             LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
@@ -358,11 +369,6 @@ private fun Home(
     } else if (!scan.busy) {
         InfoBox(Icons.Outlined.Info, plant.coverage)
         Action("Lihat panduan $name", onGuide)
-        Panel {
-            SectionLabel("Agar foto jelas")
-            if (scan.image != null) Text(plant.photoTip)
-            Text("Gunakan cahaya merata, hindari pantulan dan tahan kamera sampai gambar tajam.")
-        }
     }
     scan.dialog?.let { reason ->
         ValidationDialog(
@@ -370,6 +376,25 @@ private fun Home(
             onConfirm = if (scan.needsConfirmation && scan.canAnalyze(true)) ({ onAnalyze(true) }) else null,
             onRetry = if (scan.canRetry) ({ onAnalyze(false) }) else null,
         )
+    }
+    if (showCameraGuide) {
+        Dialog(onDismissRequest = { showCameraGuide = false }) {
+            Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surface) {
+                Column(
+                    Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    SectionLabel("Sebelum memotret")
+                    Text(plant.photoTip)
+                    Text(FOCUS_TIP)
+                    Action("Lanjut ke kamera", {
+                        showCameraGuide = false
+                        launchCamera()
+                    }, primary = true, icon = Icons.Outlined.PhotoCamera)
+                    Action("Kembali", { showCameraGuide = false })
+                }
+            }
+        }
     }
 }
 
@@ -394,7 +419,7 @@ private fun ResultCard(
                 }
                 if (onCamera != null && onGallery != null) PhotoActions(onCamera, onGallery, retry = true)
             } else {
-                Text("Indikasi awal · ${disease.category.title}", color = if (healthy) Forest else Color(0xFF903220))
+                Text(if (disease == Disease.CORN_HEALTHY) "Terindikasi Sehat" else "Indikasi awal · ${disease.category.title}", color = if (healthy) Forest else Color(0xFF903220))
                 Text(disease.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 Text("Skor model ${prediction.best.percent}%", fontWeight = FontWeight.Bold)
                 Text(disease.info.parts)
@@ -435,7 +460,7 @@ private fun ScoreList(prediction: Prediction, barColor: Color) {
     Text("Skor menunjukkan pilihan model di antara kelas yang tersedia. Skor tidak mengukur tingkat keparahan.", color = Quiet)
     val scores = prediction.ranked
     var expanded by rememberSaveable { mutableStateOf(false) }
-    (if (expanded) scores else scores.take(3)).forEach { score ->
+    (if (prediction.plant == PlantType.JAGUNG || expanded) scores else scores.take(3)).forEach { score ->
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(score.disease.title, Modifier.weight(1f))
             Text("${score.percent}%", fontWeight = FontWeight.SemiBold)
@@ -444,11 +469,11 @@ private fun ScoreList(prediction: Prediction, barColor: Color) {
             modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(6.dp)),
             color = barColor, trackColor = Cream)
     }
-    if (scores.size > 3) {
+    if (prediction.plant == PlantType.PADI && scores.size > 3) {
         Action(if (expanded) "Tampilkan 3 skor teratas" else "Lihat semua ${scores.size} skor",
             { expanded = !expanded })
     }
-    Text(prediction.plant.coverage, color = Quiet)
+    Text(if (prediction.isLegacyCorn()) "Model lama hanya membandingkan tiga penyakit jagung." else prediction.plant.coverage, color = Quiet)
 }
 
 @Composable
@@ -504,7 +529,7 @@ private fun Guide(plant: PlantType, onPlant: (PlantType) -> Unit, onOpen: (Disea
         Text("Pilih ${plant.displayName} di Beranda. Buka kamera atau galeri. Cek pratinjau dan pesan kualitas sebelum menekan Analisis Foto ${plant.displayName}.")
         Expandable("Cara mengambil foto") {
             Text(plant.photoTip)
-            Text("Gunakan cahaya merata. Dekatkan kamera sampai bagian yang diperiksa memenuhi foto dan tampak tajam.")
+            Text(FOCUS_TIP)
         }
         Expandable("Cara membaca hasil") {
             Text("Model membandingkan foto dengan kelas yang tersedia. Skor tinggi tidak menjamin hasil benar dan tidak mengukur keparahan.")
@@ -533,7 +558,7 @@ private fun Guide(plant: PlantType, onPlant: (PlantType) -> Unit, onOpen: (Disea
         Expandable("Informasi model AI") {
             Text("LiteRT · RGB 224 × 224 · Analisis langsung di perangkat")
             Text(if (rice) "Model padi eksperimental. Metrik uji independen belum tersedia."
-                else "MobileNetV3-Small · 156 dari 170 foto uji dataset diprediksi benar (91,76%). Hasil di kebun dapat berbeda.")
+                else "MobileNetV3-Small · 783 dari 837 foto uji internal diprediksi benar (93,55%). Hasil di kebun dapat berbeda.")
         }
         Expandable("Keterbatasan model") {
             Text(plant.coverage)

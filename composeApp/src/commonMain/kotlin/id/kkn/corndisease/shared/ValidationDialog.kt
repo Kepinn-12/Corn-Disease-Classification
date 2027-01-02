@@ -67,7 +67,10 @@ internal fun ValidationReason.message(): ValidationMessage = when (this) {
         "Perlu Konfirmasi", "Model menemukan indikasi kondisi ini, tetapi hasilnya masih perlu dikonfirmasi.",
         advisory = true,
     )
-    ValidationReason.ANALYSIS_FAILED, ValidationReason.INVALID_OUTPUT, ValidationReason.VALIDATION_FAILED ->
+    ValidationReason.INVALID_OUTPUT -> ValidationMessage(
+        "Keluaran Model Tidak Valid", "Skor dari model tidak dapat digunakan untuk menentukan kondisi daun. Silakan coba kembali.",
+    )
+    ValidationReason.ANALYSIS_FAILED, ValidationReason.VALIDATION_FAILED ->
         ValidationMessage("Foto Belum Dapat Dianalisis", "Terjadi kendala saat memeriksa foto. Silakan coba kembali.")
 }
 

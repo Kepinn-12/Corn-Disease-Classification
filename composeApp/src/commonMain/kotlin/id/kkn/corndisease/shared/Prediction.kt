@@ -16,9 +16,10 @@ enum class Disease(
     val plant: PlantType,
     val category: ConditionCategory = ConditionCategory.DISEASE,
 ) {
-    RUST("karat_daun", "Karat Daun", PlantType.JAGUNG),
-    GRAY_LEAF_SPOT("bercak_daun_abu_abu", "Bercak Daun Abu-Abu", PlantType.JAGUNG),
-    BLIGHT("hawar_daun", "Hawar Daun", PlantType.JAGUNG),
+    RUST("Common_Rust", "Karat Daun", PlantType.JAGUNG),
+    GRAY_LEAF_SPOT("Gray_Leaf_Spot", "Bercak Daun Abu-Abu", PlantType.JAGUNG),
+    BLIGHT("Blight", "Hawar Daun", PlantType.JAGUNG),
+    CORN_HEALTHY("Healthy", "Daun Sehat", PlantType.JAGUNG, ConditionCategory.HEALTHY),
     RICE_BACTERIAL("rice_bacterial_leaf_blight", "Hawar Daun Bakteri", PlantType.PADI),
     RICE_BROWN("rice_brown_spot", "Bercak Cokelat", PlantType.PADI),
     RICE_HEALTHY("rice_healthy", "Padi Sehat", PlantType.PADI, ConditionCategory.HEALTHY),
@@ -86,8 +87,8 @@ data class DetectionRecord(
     // Only legacy records need today's thresholds. Preserve the original decision for new scans.
     @Transient
     val displayStatus: ValidationStatus = when {
-        validationStatus == null -> prediction.defaultStatus
-        !prediction.hasValidOutput() -> ValidationStatus.INVALID
+        validationStatus == null -> defaultValidator.validateHistory(prediction).status
+        !prediction.hasValidHistoryScores() -> ValidationStatus.INVALID
         appearanceWarning && validationStatus == ValidationStatus.ACCEPTED -> ValidationStatus.ACCEPTED_WITH_WARNING
         else -> validationStatus
     }

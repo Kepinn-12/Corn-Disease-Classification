@@ -26,9 +26,20 @@ internal fun List<DiseaseScore>.isSoftmaxDistribution(): Boolean =
 internal fun Prediction.hasValidOutput(): Boolean =
     scores.map { it.disease } == Disease.forPlant(plant) && scores.isSoftmaxDistribution()
 
+// Only persisted results can use the exact three-class order of the old corn model.
+internal fun Prediction.isLegacyCorn() = plant == PlantType.JAGUNG &&
+    scores.map { it.disease } == listOf(Disease.RUST, Disease.GRAY_LEAF_SPOT, Disease.BLIGHT)
+
+internal fun Prediction.hasValidHistoryScores() =
+    hasValidOutput() || (isLegacyCorn() && scores.isSoftmaxDistribution())
+
 class PredictionValidator(private val config: ValidationConfig = ValidationConfig()) {
-    fun validate(prediction: Prediction): PredictionEvaluation {
-        if (!prediction.hasValidOutput()) {
+    fun validate(prediction: Prediction) = evaluate(prediction, prediction.hasValidOutput())
+
+    internal fun validateHistory(prediction: Prediction) = evaluate(prediction, prediction.hasValidHistoryScores())
+
+    private fun evaluate(prediction: Prediction, valid: Boolean): PredictionEvaluation {
+        if (!valid) {
             return PredictionEvaluation(ValidationStatus.INVALID, null, listOf(ValidationReason.INVALID_OUTPUT))
         }
 
