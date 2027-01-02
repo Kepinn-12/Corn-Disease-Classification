@@ -57,11 +57,7 @@ internal fun Header() {
         Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = Gutter, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Image(painterResource(Res.drawable.logo), null, Modifier.size(48.dp))
-            Column(Modifier.weight(1f)) {
-                Text("TaniSehat", style = type.titleLarge, color = Forest)
-                Text("Tersedia offline", style = type.labelMedium, color = Green)
-            }
-            Icon(Icons.Outlined.OfflineBolt, null, tint = Green)
+            Text("TaniSehat", style = type.titleLarge, color = Forest)
         }
     }
 }
