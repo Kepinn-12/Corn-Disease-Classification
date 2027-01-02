@@ -2,63 +2,108 @@ package id.kkn.corndisease.shared
 
 import kotlin.test.*
 
-/** Synthetic patterns only. No claim about plant recognition or field performance. */
+/** Synthetic inputs exercise image statistics only, never field performance. */
 class ImageQualityTest {
-    private fun pattern(pixel: (Int, Int) -> Int) =
-        evaluatePixels(IntArray(64 * 64) { pixel(it % 64, it / 64) }, 64, 64)
+    private val validator = ImageQualityValidator()
 
-    private fun stripes(a: Int, b: Int) = pattern { x, _ -> if (x % 6 < 3) a else b }
+    private fun image(originalSide: Int = 1024, pixel: (Int, Int) -> Int) =
+        ValidationImage(64, 64, IntArray(64 * 64) { pixel(it % 64, it / 64) }, originalSide, originalSide)
 
-    @Test fun blackWhiteAndUniformAreBlocked() {
-        listOf(0 to ImageQualityStatus.TOO_DARK, 0xffffff to ImageQualityStatus.TOO_BRIGHT,
-            0x558833 to ImageQualityStatus.LOW_INFORMATION).forEach { (color, expected) ->
-            val result = pattern { _, _ -> color }
-            assertTrue(result.blocked)
-            assertEquals(expected, result.status)
+    private fun stripes(a: Int, b: Int) = image { x, _ -> if (x % 6 < 3) a else b }
+
+    private fun assertRejected(image: ValidationImage, reason: ValidationReason) {
+        val result = validator.validate(image)
+        assertEquals(Severity.REJECT, result.severity)
+        assertEquals(reason, result.reason)
+    }
+
+    @Test fun blackAndWhitePrioritizeLightingOverBlur() {
+        assertRejected(image { _, _ -> 0 }, ValidationReason.TOO_DARK)
+        assertRejected(image { _, _ -> 0x141414 }, ValidationReason.TOO_DARK)
+        assertRejected(image { _, _ -> 0xffffff }, ValidationReason.TOO_BRIGHT)
+        assertRejected(image { x, y -> if (x == y) 0x555555 else 0xffffff }, ValidationReason.TOO_BRIGHT)
+    }
+
+    @Test fun uniformAndBarelyVaryingSurfacesLackDetail() {
+        assertRejected(image { _, _ -> 0x808080 }, ValidationReason.LOW_CONTRAST)
+        assertRejected(image { _, _ -> 0x558833 }, ValidationReason.LOW_CONTRAST)
+        assertRejected(stripes(0x7f7f7f, 0x848484), ValidationReason.LOW_CONTRAST)
+    }
+
+    @Test fun emptyInvalidAndOverflowingSizesCannotBeAnalyzed() {
+        for (invalid in listOf(
+            ValidationImage(0, 0, intArrayOf()),
+            ValidationImage(-1, 2, intArrayOf()),
+            ValidationImage(64, 64, IntArray(64)),
+            ValidationImage(65536, 65536, intArrayOf()),
+            ValidationImage(3, 3, IntArray(9), 0, 40),
+        )) {
+            assertRejected(invalid, ValidationReason.INVALID_IMAGE)
         }
-        assertTrue(pattern { x, y -> if (x == y) 0x555555 else 0xffffff }.blocked)
     }
 
-    @Test fun emptyAndInvalidSizesCannotBeAnalyzed() {
-        assertTrue(evaluatePixels(intArrayOf(), 0, 0).blocked)
-        assertEquals(ImageQualityStatus.ERROR, evaluatePixels(IntArray(1), 4, 4).status)
+    @Test fun resolutionUsesOriginalDimensionsEvenWithSmallThumbnail() {
+        val sharp: (Int, Int) -> Int = { x, _ -> if (x % 6 < 3) 0x80cc33 else 0x452000 }
+        assertRejected(image(223, sharp), ValidationReason.LOW_RESOLUTION)
+        val pixels = image(224, sharp).pixels
+        assertRejected(ValidationImage(64, 64, pixels, 512, 223), ValidationReason.LOW_RESOLUTION)
+        val valid = validator.validate(ValidationImage(64, 64, pixels, 224, 480))
+        assertEquals(Severity.PASS, valid.severity)
+        val metrics = assertNotNull(valid.metrics)
+        assertEquals(224, metrics.originalWidth)
+        assertEquals(480, metrics.originalHeight)
+        assertEquals(64, metrics.width)
+        assertEquals(64, metrics.height)
     }
 
-    @Test fun lightingWarningsWithVisibleDetailCanBeConfirmed() {
-        val dark = stripes(0x101010, 0x303030)
-        val light = stripes(0xdadada, 0xfafafa)
-        assertEquals(ImageQualityStatus.TOO_DARK, dark.status)
-        assertEquals(ImageQualityStatus.TOO_BRIGHT, light.status)
-        assertTrue(dark.needsConfirmation && light.needsConfirmation)
+    @Test fun darkAndOverexposedPhotosCanBeRejectedEvenWithEdges() {
+        assertRejected(stripes(0x101010, 0x303030), ValidationReason.TOO_DARK)
+        assertRejected(image { x, _ -> if (x % 4 == 0) 0xc0c0c0 else 0xfafafa }, ValidationReason.TOO_BRIGHT)
     }
 
-    @Test fun smoothRampHasNoSharpEdges() {
-        val blurred = pattern { x, _ -> (32 + 3 * x) * 0x010101 }
-        assertEquals(ImageQualityStatus.TOO_BLURRY, blurred.status)
-        assertTrue(blurred.needsConfirmation)
+    @Test fun darkGreenDetailCanPassDespiteLowMeanBrightness() {
+        val result = validator.validate(stripes(0x042802, 0x0a4205))
+        val metrics = assertNotNull(result.metrics)
+        assertTrue(metrics.meanBrightness < 40f)
+        assertEquals(0f, metrics.darkPixelRatio)
+        assertEquals(Severity.PASS, result.severity)
     }
 
-    @Test fun greenYellowBrownGrayAndStrawDoNotRequireGreen() {
-        for (color in listOf(0x459831, 0xe9c630, 0x9f6732, 0x929292, 0xbca984)) {
-            assertEquals(ImageQualityStatus.ACCEPTABLE, stripes(color, 0x392416).status)
+    @Test fun localizedHighlightsDoNotBlockOtherwiseClearImage() {
+        val input = image { x, y ->
+            if (x < 8 && y < 8) 0xffffff else if (x % 6 < 3) 0x3a7f16 else 0x78ad60
         }
-        val spots = pattern { x, y -> if ((x * y) % 7 < 2) 0x623920 else 0x659934 }
-        assertEquals(ImageQualityStatus.ACCEPTABLE, spots.status)
+        val result = validator.validate(input)
+        assertEquals(1f / 64, assertNotNull(result.metrics).brightPixelRatio)
+        assertEquals(Severity.PASS, result.severity)
     }
 
-    @Test fun blueOnlyWarnsAndOtherObjectsCanPass() {
-        val warning = stripes(0x2040ff, 0x7099fa)
-        assertEquals(ImageQualityStatus.POSSIBLY_UNSUITABLE, warning.status)
-        assertTrue(warning.needsConfirmation)
-        assertEquals(ImageQualityStatus.ACCEPTABLE, stripes(0xffffff, 0).status)
+    @Test fun sharpCheckerboardDoesNotOverflowVariance() {
+        val pixels = IntArray(320 * 320) { if ((it / 320 + it % 320) % 2 == 0) 0 else 0xffffff }
+        val result = validator.validate(ValidationImage(320, 320, pixels))
+        val metrics = assertNotNull(result.metrics)
+        assertEquals(Severity.PASS, result.severity)
+        assertNull(result.reason)
+        assertEquals(127.5f, metrics.meanBrightness)
+        assertEquals(127.5f, metrics.brightnessStdDev)
+        assertEquals(1_040_400f, metrics.sharpness)
+        assertEquals(.5f, metrics.darkPixelRatio)
+        assertEquals(.5f, metrics.brightPixelRatio)
     }
 
-    @Test fun confirmationDoesNotOverrideBlockedPhotosOrBusyState() {
-        val warning = ScanUiState(quality = ImageQualityResult(ImageQualityStatus.POSSIBLY_UNSUITABLE))
-        assertFalse(warning.canAnalyze(false))
-        assertTrue(warning.canAnalyze(true))
-        assertFalse(warning.copy(stage = ScanStage.ANALYZING).canAnalyze(true))
-        assertFalse(warning.copy(quality = pattern { _, _ -> 0 }).canAnalyze(true))
-        assertFalse(ScanUiState().canAnalyze(true))
+    @Test fun smoothRampAndHeavilySmoothedStripesHaveLowLaplacianVariance() {
+        val ramp = image { x, _ -> (32 + 3 * x) * 0x010101 }
+        val smooth = image { x, _ -> (126 + 60 * kotlin.math.cos(x * kotlin.math.PI / 16)).toInt() * 0x010101 }
+        assertRejected(ramp, ValidationReason.BLURRY)
+        assertRejected(smooth, ValidationReason.BLURRY)
+        assertEquals(0f, assertNotNull(validator.validate(ramp).metrics).sharpness)
+    }
+
+    @Test fun noColorAloneBlocksSharpPhotosAtQualityStage() {
+        for (color in listOf(0x459831, 0xe9c630, 0x9f6732, 0x929292, 0xbca984, 0x2040ff)) {
+            assertEquals(Severity.PASS, validator.validate(stripes(color, 0x392416)).severity)
+        }
+        val spots = image { x, y -> if ((x * y) % 7 < 2) 0x623920 else 0x659934 }
+        assertEquals(Severity.PASS, validator.validate(spots).severity)
     }
 }

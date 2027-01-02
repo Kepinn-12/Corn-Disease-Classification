@@ -36,7 +36,11 @@ composeApp/src/androidMain/assets/rice/
 
 Pembaca Android menangani subsampling dan EXIF. Pemeriksaan kualitas menggunakan salinan kecil terpisah. `LiteRtCornClassifier` menjalankan model terpilih di `Dispatchers.Default` dan mempertahankan interpreter sampai model berganti atau ViewModel dilepas. Lihat [arsitektur dan kebijakan kualitas](../../README.md).
 
-Tiga skor tertinggi tampil lebih dahulu. Jika skor tertinggi ≤ 20% (dua kali nilai seragam) atau selisih dua skor pertama < 5 poin persentase, tampilan meminta foto ulang tanpa menyimpulkan diagnosis. Batas ini heuristik dan belum dikalibrasi. Padi Sehat hanya menggambarkan bagian pada foto. Foto daun saja tidak cukup untuk memastikan kondisi leher malai atau pelepah. Objek lain, kekurangan nutrisi atau kekeringan masih dapat menghasilkan skor tinggi.
+Fase 1 memeriksa dimensi sumber, kualitas piksel, warna dan tekstur sebelum inferensi. Peringatan tampilan daun dapat dikonfirmasi dengan **Tetap Periksa**. Validasi visual belum memastikan identitas padi.
+
+Tiga skor tertinggi tampil lebih dahulu pada hasil yang diterima. Aplikasi meminta foto ulang tanpa menyimpan diagnosis bila skor pertama < 0,70, margin < 0,15 atau entropi ternormalisasi > 0,75. Skor yang lolos tetapi < 0,85 dan hasil setelah konfirmasi visual menyimpan peringatan. Ambang awal ini belum dikalibrasi. Lihat [aturan dan hubungan antarambang](../../README.md#skor-margin-dan-entropi).
+
+Padi Sehat hanya menggambarkan bagian pada foto. Foto daun saja tidak cukup untuk memastikan kondisi leher malai atau pelepah. Objek lain, kekurangan nutrisi atau kekeringan masih dapat menghasilkan skor tinggi.
 
 ## Status evaluasi
 

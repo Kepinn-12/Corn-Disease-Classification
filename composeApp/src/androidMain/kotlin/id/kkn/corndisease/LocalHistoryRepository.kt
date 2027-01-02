@@ -22,7 +22,9 @@ internal class LocalHistoryRepository(context: Context) : HistoryRepository {
 
     override suspend fun add(record: DetectionRecord): List<DetectionRecord> = withContext(Dispatchers.IO) {
         lock.withLock {
-            val next = (listOf(record) + readUnsafe()).take(100)
+            val existing = readUnsafe()
+            val next = historyWith(existing, record)
+            if (next === existing) return@withLock existing
             check(prefs.edit().putString("records", json.encodeToString(next)).commit())
             next
         }
@@ -36,4 +38,10 @@ internal class LocalHistoryRepository(context: Context) : HistoryRepository {
 
     private fun readUnsafe(): List<DetectionRecord> =
         prefs.getString("records", null)?.let { json.decodeFromString<List<DetectionRecord>>(it) } ?: emptyList()
+}
+
+internal fun historyWith(existing: List<DetectionRecord>, record: DetectionRecord): List<DetectionRecord> {
+    require(record.validationStatus?.accepted == true && record.displayStatus.accepted)
+    if (existing.any { it.id == record.id }) return existing
+    return (listOf(record) + existing).take(100)
 }

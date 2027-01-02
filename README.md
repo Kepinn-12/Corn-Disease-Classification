@@ -14,10 +14,12 @@ Aplikasi ini dikembangkan untuk program kerja KKN di **Desa Sidomukti, Kecamatan
 |---|---|
 | Beranda | Pilihan Jagung atau Padi, petunjuk foto, akses ke katalog tanaman aktif |
 | Kamera dan galeri | Kamera sistem melalui FileProvider dan pemilih foto Android, koreksi EXIF dan pratinjau |
-| Kualitas gambar | Pemeriksaan lokal, penolakan gambar kosong dan peringatan yang bisa dikonfirmasi. Parameter masih eksperimental |
+| Kualitas gambar | Resolusi sumber, pencahayaan, kontras dan ketajaman. Foto yang ditolak tidak masuk ke model penyakit |
+| Tampilan daun | Analisis warna HSV dan tekstur, disertai peringatan yang dapat dikonfirmasi |
+| Evaluasi prediksi | Skor dua kelas teratas, selisih skor dan entropi seluruh kelas. Ambang awal masih eksperimental |
 | Inferensi | Dua model LiteRT terbundel. Padi berstatus eksperimental menurut metadata |
 | Hasil | Jenis tanaman, kategori, bagian tanaman, langkah pertama dan skor. Hasil meragukan diarahkan ke foto ulang |
-| Riwayat | Filter Semua, Jagung dan Padi, rincian serta konfirmasi hapus semua |
+| Riwayat | Hanya hasil diterima, termasuk peringatan tersimpan. Filter Semua, Jagung dan Padi, rincian serta konfirmasi hapus semua |
 | Panduan | 3 kartu jagung, 10 kartu padi, pencarian nama pada padi dan detail offline |
 | iOS | Target framework opsional. Aplikasi dan integrasi perangkat belum tersedia |
 
@@ -27,32 +29,35 @@ Status implementasi dibedakan dari hasil uji perangkat di [catatan verifikasi](B
 
 1. Pilih tanaman di **Beranda**. Mengganti tanaman membersihkan foto dan hasil yang sedang dibuka. Pemilih dikunci saat pemrosesan.
 2. Buka kamera atau pilih foto dari galeri. Gunakan cahaya merata dan pastikan fokus tajam. Untuk jagung, sertakan bercak dan bagian daun di sekelilingnya. Untuk padi, foto daun, pelepah bawah atau leher malai sesuai gejala.
-3. Di pratinjau, periksa nama tanaman dan pesan kualitas. Foto dapat diganti atau dibatalkan. Tekan **Analisis Foto Jagung** atau **Analisis Foto Padi**. Utamakan foto ulang bila ada peringatan.
+3. Periksa nama tanaman dan pratinjau. Untuk foto yang lolos, tekan **Analisis Foto Jagung** atau **Analisis Foto Padi**. Bila kualitas tidak memadai, gunakan **Ambil Foto Ulang** atau **Pilih Foto Lain**. Bila tampilan daun meragukan, **Tetap Periksa** akan langsung memproses foto yang sama.
 4. Baca dugaan dan langkah pertama. Buka panduan terkait untuk mencocokkan ciri di lapangan. Jagung menampilkan semua skor. Padi memperlihatkan tiga skor tertinggi dan tombol **Lihat semua 10 skor**.
 5. Gunakan **Riwayat** untuk meninjau pemeriksaan. Di **Panduan**, pilih tanaman dan buka kartu tanpa memotret. Pilihan di sini terpisah dari Beranda. Tombol Kembali menutup detail terlebih dahulu.
 
+### Alur Fase 1 yang sudah aktif
+
 ```mermaid
 flowchart TD
-    A[Pilih tanaman] --> B[Kamera atau galeri]
-    B --> C{Foto terbaca?}
-    C -->|Tidak| B
-    C -->|Ya| D[Pratinjau]
-    D --> E{Pemeriksaan kualitas}
-    E -->|Kosong atau hampir seluruhnya hitam atau putih| B
-    E -->|Peringatan| F{Tetap analisis?}
-    F -->|Tidak| B
-    F -->|Ya| G[Inferensi model terpilih]
-    E -->|Cukup dan pengguna menekan Analisis| G
-    G --> H{Evaluasi skor}
-    H -->|Meragukan| I[Anjuran foto ulang]
-    H -->|Ada dugaan| J[Informasi kondisi]
-    J --> K[Langkah pertama dan panduan]
-    I --> L[Riwayat lokal]
-    K --> L
-    I --> B
+    A[Pilih jagung atau padi] --> B[Kamera atau galeri]
+    B --> C{Dekode dan resolusi sumber}
+    C -->|Gagal| R[Ambil ulang atau pilih foto lain]
+    C -->|Lolos| D[Pratinjau dan pemeriksaan kualitas]
+    D -->|Ditolak| R
+    D -->|Lolos| E{Warna dan tekstur}
+    E -->|Gagal diperiksa| R
+    E -->|Ragu| F{Konfirmasi pengguna}
+    F -->|Ganti foto| R
+    F -->|Tetap Periksa| G[Pilih model sesuai tanaman]
+    E -->|Lolos dan tekan Analisis| G
+    G --> H[Inferensi satu kali]
+    H --> I{Validasi keluaran dan evaluasi skor}
+    I -->|Gagal| J[Coba lagi atau ganti foto]
+    I -->|Meragukan| R
+    I -->|Diterima| K[Hasil dengan atau tanpa peringatan]
+    K --> L[Riwayat lokal beserta status]
+    R --> B
 ```
 
-Pemeriksaan kualitas berjalan segera setelah foto dibaca. Inferensi menunggu tindakan pengguna. Aplikasi mencoba mencatat hasil saat menyiapkan tampilan, termasuk hasil meragukan. Membuka panduan tidak diperlukan untuk menyimpan hasil.
+Kamera sistem dan galeri mengirimkan foto ke `CornViewModel.receivePhoto`. Tidak ada pemeriksaan tiap frame. Membuka hasil lama dan panduan tidak menjalankan inferensi. Tidak ada model validasi objek tambahan pada Fase 1.
 
 ## Teknologi dan arsitektur
 
@@ -74,21 +79,26 @@ flowchart LR
     subgraph Shared [commonMain]
         UI[Compose dan navigasi]
         Catalog[Katalog kondisi]
-        Quality[Aturan kualitas piksel]
-        Policy[Prediksi dan aturan skor]
+        Engine[ValidationDecisionEngine]
+        Quality[ImageQualityValidator]
+        Appearance[LeafValidator]
+        Policy[PredictionValidator]
         UI --> Catalog
-        UI --> Policy
+        Engine --> Quality
+        Engine --> Appearance
+        Engine --> Policy
     end
     subgraph Android [androidMain]
         Host[MainActivity] --> VM[CornViewModel]
         Host --> UI
         VM --> Read[AndroidImageReader]
         Read --> Check[ImageQualityAnalyzer]
-        Check --> Quality
-        VM --> Lite[LiteRtCornClassifier]
+        Check --> Engine
+        VM --> Engine
+        Engine -->|Tanaman pilihan| Lite[LiteRtCornClassifier]
         Lite --> Models[Aset jagung atau padi]
-        Lite --> Policy
-        VM --> Store[LocalHistoryRepository]
+        Lite -->|Skor asli| Engine
+        Engine -->|Hasil diterima melalui ViewModel| Store[LocalHistoryRepository]
         Store --> Prefs[SharedPreferences]
     end
     VM -->|StateFlow| UI
@@ -114,9 +124,11 @@ KKN-Corn-Disease/
         │   ├── CornApp.kt
         │   ├── ScanUiState.kt, NavigationState.kt
         │   ├── Prediction.kt, DiseaseInformation.kt
-        │   └── ImageQuality.kt
+        │   ├── ImageQuality.kt, LeafValidator.kt
+        │   ├── ValidationConfig.kt, PredictionValidator.kt
+        │   └── ValidationDecisionEngine.kt, ValidationDialog.kt
         ├── commonTest/             # Prediksi, katalog, navigasi dan piksel
-        ├── androidUnitTest/        # Kontrak aset lokal
+        ├── androidUnitTest/        # Kontrak aset dan simulasi alur validasi
         └── androidMain/
             ├── AndroidManifest.xml, res/
             ├── assets/
@@ -167,36 +179,98 @@ Model [padi](ml/rice/README.md) mencakup **8 penyakit, 1 hama dan 1 kelas sehat*
 
 1. `AndroidImageReader` membaca ukuran, melakukan subsampling untuk membatasi sisi panjang sekitar 1600 piksel dan menerapkan orientasi EXIF pada `Dispatchers.IO`.
 2. Pemeriksa kualitas memakai gambar kecil terpisah. Foto untuk inferensi tetap menggunakan jalur yang sama.
-3. Classifier memuat aset melalui pemetaan memori dan mencocokkan urutan label serta bentuk dan tipe tensor. Interpreter dipakai kembali selama model aktif sama, lalu ditutup saat berganti model atau ViewModel dilepas.
+3. Classifier menggunakan `corn` hanya untuk Jagung dan `rice` hanya untuk Padi. Keduanya tidak dijalankan bersama untuk menebak tanaman. Classifier memuat aset melalui pemetaan memori dan mencocokkan urutan label serta bentuk dan tipe tensor. Interpreter dipakai kembali selama model aktif sama, lalu ditutup saat berganti model atau ViewModel dilepas.
 4. Resize bilinear dengan pusat setengah piksel meregangkan gambar ke 224 × 224. Kanal **RGB float32 0–255** ditulis berurutan. Normalisasi sudah internal. Jangan membagi 255 atau menerapkan softmax kedua.
 5. Inferensi berjalan pada `Dispatchers.Default`. Keluaran softmax asli tetap dalam urutan aset. Hanya daftar untuk tampilan yang diurutkan. Jumlah, label, angka tak hingga, NaN, rentang dan jumlah probabilitas diperiksa.
 
 [SHA-256 kedua aset aktif](model-info/SHA256.txt) juga diuji dari modul Android.
 
-## Pemeriksaan kualitas gambar
+## Validasi Fase 1
 
-`ImageQualityAnalyzer` mengambil piksel dari thumbnail dengan sisi terpanjang 192 piksel, mempertahankan rasio dan tidak memperbesar gambar kecil. Komputasi berjalan di luar UI. Thumbnail terpisah dilepas setelah dibaca. Jika Android mengembalikan bitmap sumber yang sama, sumber tetap dipertahankan.
+Konfigurasi terpusat di [ValidationConfig.kt](composeApp/src/commonMain/kotlin/id/kkn/corndisease/shared/ValidationConfig.kt). Semua nilai di bawah adalah **parameter awal eksperimen**. Sesuaikan setelah menguji foto lapangan pada ponsel sasaran.
 
-Parameter awal di [ImageValidationPolicy](composeApp/src/commonMain/kotlin/id/kkn/corndisease/shared/ImageQuality.kt) dipilih untuk menandai kasus ekstrem dan memberi kesempatan pengguna meninjau foto yang masih memiliki detail. Nilai ini belum dikalibrasi di lahan.
+### Kualitas foto
 
-| Sinyal | Nilai awal | Alasan dan tindakan |
+`AndroidImageReader` membaca dimensi sumber sebelum subsampling. Jika dimensi valid, orientasi EXIF diterapkan pada foto hasil dekode. `ImageQualityAnalyzer` mengambil piksel dari thumbnail berasio sama di `Dispatchers.Default`. Sisi terpanjang dibatasi 320 piksel tanpa memperbesar foto. Pengambilan piksel tidak mengubah bitmap pratinjau atau masukan model penyakit.
+
+`ImageQualityValidator` menghitung luminans 8 bit dengan pembulatan dari `0,299R + 0,587G + 0,114B`. Satu bidang luminans digunakan kembali untuk Laplacian dan Sobel. Alasan pertama yang terpenuhi menentukan pesan dialog.
+
+| Prioritas | Parameter ImageQualityConfig | Kondisi untuk menghentikan analisis |
 |---|---|---|
-| Dekode dan ukuran | Gagal dibaca atau salah satu sisi thumbnail < 3 piksel | Tidak cukup data untuk lingkungan 3 × 3. Hentikan analisis |
-| Hitam atau putih | ≥ 98% piksel dengan luminans ≤ 10 atau ≥ 245, dihitung terpisah | Hampir seluruh bidang kehilangan informasi di salah satu ujung rentang. Hentikan analisis |
-| Hampir seragam | Varians luminans < 9 **dan** varians Laplacian < 12 | Perubahan intensitas dan detail tepi sama-sama rendah. Hentikan analisis |
-| Cahaya | Rata-rata < 38 atau > 220 | Foto mungkin terlalu gelap atau terang. Minta konfirmasi bila detail masih tersedia |
-| Ketajaman | Varians Laplacian empat tetangga < 12, atau < 40 untuk detail lemah | Tepi pada thumbnail kurang jelas. Sarankan pengambilan ulang |
-| Warna | Lebih dari 55% piksel memiliki kanal biru > nilai terbesar merah atau hijau + 24 | Peringatan tambahan untuk dominasi biru. Warna sendiri tidak memblokir foto |
+| 1 | Integritas | Foto gagal dibaca, dimensi atau buffer tidak valid, atau thumbnail tidak cukup untuk kernel 3 × 3 |
+| 2 | `minOriginalSide` | Sisi terpendek sumber < 224 piksel |
+| 3 | `darkMean`, `darkPixel`, `minDarkRatio` | Rata-rata < 40 dan setidaknya 50% piksel memiliki luminans ≤ 20 |
+| 4 | `brightMean`, `brightPixel`, `minBrightRatio` | Rata-rata > 220 dan setidaknya 60% piksel memiliki luminans ≥ 245 |
+| 5 | `minContrast`, `lowDetailVariance` | Simpangan baku luminans < 5 dan varians Laplacian < 40 |
+| 6 | `minSharpness` | Varians Laplacian empat tetangga < 12 |
 
-Luminans dihitung dengan pendekatan bilangan bulat `(77R + 150G + 29B) / 256`. Ambang gelap dan terang memprioritaskan ujung rentang 8 bit. Foto kuning, cokelat, abu-abu, daun kering, pelepah dan malai tidak diwajibkan memiliki persentase hijau tertentu. Pada peringatan, pengguna bisa mengambil foto ulang, memilih dari galeri atau tetap menganalisis.
+Batas resolusi mengikuti ukuran masukan model saat ini. Kombinasi rata-rata dan sebaran intensitas mengurangi risiko menolak daun hijau gelap atau daun dengan sedikit pantulan. Foto hitam dan putih mendapat pesan pencahayaan lebih dahulu. Ambang ketajaman bergantung pada ukuran analisis, sensor dan pemrosesan kamera. Jika `maxSide` berubah, evaluasi ulang ambang Laplacian dan Sobel.
 
-**Belum ada model validasi objek.** Pola bertekstur, meja, kain dan objek lain tetap dapat lolos. Foto tanaman yang sah juga bisa mendapat peringatan. Uji berikutnya perlu mencakup foto nyata dari berbagai ponsel, bagian tanaman, cuaca dan jarak, lalu mengukur frekuensi salah tolak serta foto buruk yang lolos secara terpisah.
+### Tampilan daun secara heuristik
 
-## Keputusan tampilan hasil
+[HeuristicLeafValidator](composeApp/src/commonMain/kotlin/id/kkn/corndisease/shared/LeafValidator.kt) memeriksa HSV seluruh thumbnail, area tengah dan tekstur. Ia dapat mengembalikan `Plausible`, `Uncertain` atau `ValidationFailed`. Hanya `Uncertain` yang menawarkan **Tetap Periksa**. Peringatan ini bersifat anjuran. Warna saja tidak dapat menolak foto yang kualitasnya baik.
 
-- **Jagung** memakai heuristik lama. Skor tertinggi di bawah 60% menghasilkan status meragukan.
-- **Padi** membandingkan skor pertama dengan dua kali skor merata (`2/N`, yaitu 20% untuk 10 kelas). Jika skor pertama ≤ 20% atau selisih dua skor teratas < 5 poin persentase, hasil dianggap meragukan. Ini mencakup skor seri dan distribusi merata. Pertimbangan awalnya adalah menghindari pilihan yang dekat dengan peluang seragam atau pesaing terdekat. Batas ini perlu evaluasi independen.
-- **Hasil meragukan** menyimpan skor apa adanya tanpa menetapkan kondisi untuk penanganan. Pengguna diarahkan mengambil foto ulang. Skor yang tinggi tetap dapat salah, khususnya untuk objek di luar kelas model.
+| Parameter LeafAppearanceConfig | Nilai awal |
+|---|---|
+| `minSaturation`, `minValue` | S ≥ 0,18 dan V ≥ 0,12 agar diikutkan dalam hitungan warna tanaman |
+| `brownStart`, `yellowStart`, `greenStart`, `greenEnd` | Cokelat dan kemerahan 5° sampai < 40°, kuning 40° sampai < 72°, hijau kekuningan sampai hijau 72°–165° |
+| `minVegetation`, `minCenterVegetation` | 18% seluruh piksel dan 30% piksel di tengah (separuh lebar dan separuh tinggi) |
+| `dominantBrown` | 75% dari seluruh piksel |
+| `edgeThreshold` | Besar gradien Sobel ≥ 80 untuk menghitung satu piksel tepi |
+| `minEdgeDensity` | 1% piksel bagian dalam memiliki tepi |
+| `minAlignedEdges` | 35% tepi berada di satu kelompok arah dominan dari delapan kelompok pada rentang 180° |
+
+Peringatan muncul bila salah satu keadaan berikut terjadi.
+
+- Jumlah proporsi hijau, kuning dan cokelat kurang dari 18% pada foto **dan** kurang dari 30% di tengah.
+- Tepi kurang dari 1% **dan** proporsi arah dominan kurang dari 35%.
+- Cokelat mencapai 75% atau lebih **dan** salah satu indikator tepi atau arah lemah.
+
+Daun menguning, kering, bercak cokelat atau sedikit hijau tetap dapat diperiksa. Tidak ada syarat bentuk daun tertentu. HSV dan arah garis tidak dapat memastikan spesies. Tangan, kayu, botol hijau, rumput dan objek lain bisa menyerupai warna atau tekstur tanaman. Foto tanaman yang sesuai juga dapat memicu peringatan.
+
+### Skor, margin dan entropi
+
+[PredictionValidator](composeApp/src/commonMain/kotlin/id/kkn/corndisease/shared/PredictionValidator.kt) memakai seluruh keluaran satu inferensi. Kedua FlatBuffer memakai operator softmax (kode 25) pada keluaran FLOAT32. Label dan jumlah kelas harus cocok, semua nilai harus terhingga pada rentang 0–1 dan selisih jumlah dari 1 tidak boleh melebihi `1e-5`. Keluaran rusak tidak dinormalisasi ulang.
+
+- `top1` dan `top2` adalah dua probabilitas tertinggi. Skor bersifat relatif terhadap kelas yang tersedia.
+- `margin = top1 - top2`. Nilai kecil menandakan dua kelas bersaing ketat.
+- `H = -Σ pᵢ ln(pᵢ)` dengan kontribusi nol saat `pᵢ = 0`. Entropi ternormalisasi `H / ln(K)` memakai jumlah kelas aktual. Nilai mendekati 1 menandakan distribusi merata.
+
+| PredictionValidationConfig | Jagung, K = 3 | Padi, K = 10 |
+|---|---:|---:|
+| `minimumConfidence` | 0,70 | 0,70 |
+| `highConfidence` | 0,85 | 0,85 |
+| `minimumMargin` | 0,15 | 0,15 |
+| `maximumNormalizedEntropy` | 0,75 | 0,75 |
+
+**Hubungan antarambang.** Pada distribusi berjumlah 1 dengan skor tertinggi minimal 0,70, skor kedua maksimal 0,30 sehingga margin minimal 0,40. Entropi terbesar pada batas ini terjadi ketika sisa 0,30 terbagi merata, sekitar 0,7453 untuk tiga kelas dan 0,5517 untuk sepuluh kelas. Dengan konfigurasi awal, margin dan entropi tidak menyaring hasil tambahan di atas ambang 0,70. Keduanya tetap dihitung, dicatat dan diuji terpisah agar dapat dikalibrasi. Tidak ada jaminan deteksi objek di luar distribusi data (*out-of-distribution* atau OOD).
+
+### Keputusan dan riwayat
+
+[ValidationDecisionEngine](composeApp/src/commonMain/kotlin/id/kkn/corndisease/shared/ValidationDecisionEngine.kt) memeriksa kelayakan foto sebelum meneruskan permintaan ke classifier. Pilihan tanaman harus tetap sama. Peringatan yang ditutup tanpa persetujuan tidak menjalankan inferensi.
+
+| Status | Aturan | Tampilan dan penyimpanan |
+|---|---|---|
+| `INVALID` | Foto rusak, validasi ditolak, kegagalan model atau keluaran tidak valid | Dialog sesuai alasan. Tidak ada diagnosis atau entri baru |
+| `UNCERTAIN` | Skor tertinggi < minimum, margin < minimum atau entropi > maksimum | Anjuran foto ulang tanpa diagnosis utama dan penanganan khusus. Tidak disimpan |
+| `ACCEPTED_WITH_WARNING` | Semua syarat minimum lolos dan skor tertinggi di bawah batas tinggi, atau pengguna mengonfirmasi peringatan visual | Indikasi perlu konfirmasi. Status dan peringatan kesesuaian ikut disimpan |
+| `ACCEPTED` | Semua syarat lolos, skor mencapai batas tinggi dan tidak ada peringatan visual | Indikasi awal, langkah pertama dan riwayat |
+
+Konfirmasi **Tetap Periksa** tidak mengabaikan validasi skor. Foto dengan hasil meragukan tidak menjadi diagnosis meskipun pengguna sudah mengonfirmasi objek. Skor tinggi tidak menjamin diagnosis benar. Daun jagung sehat dapat mendapat dugaan penyakit karena model jagung belum memiliki kelas sehat.
+
+### Kalibrasi dan Logcat
+
+1. Ubah konfigurasi di `ValidationConfig.kt`. Untuk eksperimen satu tanaman, sesuaikan `corn` atau `rice` secara terpisah, misalnya `corn = PredictionValidationConfig(minimumConfidence = .72f)`. Nilai ini hanya contoh. Pertahankan urutan ambang dan perbarui tes batas sesuai kebijakan baru.
+2. Jalankan varian **debug** di Android Studio, buka Logcat dan gunakan filter berikut.
+
+   ```text
+   package:id.kkn.corndisease (tag:ImageQuality | tag:LeafValidation | tag:PredictionValidation)
+   ```
+
+3. Bandingkan ukuran sumber dan analisis, rata-rata, simpangan baku, ketajaman, proporsi gelap/terang, proporsi HSV, kepadatan dan arah tepi, dua skor tertinggi, margin, entropi, keputusan dan alasan. Durasi dalam milidetik mencakup `decodeMs`, `qualityMs` (termasuk ekstraksi), `appearanceMs`, `inferenceMs` (termasuk pemuatan awal bila perlu) dan `postprocessMs`. Tidak semua tahap berjalan jika foto ditolak.
+4. Catat hasil pada [lembar kalibrasi](BUILD_VERIFICATION.md#pencatatan-dan-kalibrasi). Bandingkan salah terima, salah tolak, frekuensi peringatan, hasil meragukan dan durasi per kategori foto. Uji ulang pada kumpulan foto terpisah.
+
+Log validasi dibatasi dengan `ApplicationInfo.FLAG_DEBUGGABLE`. Varian rilis proyek tidak mengaktifkan flag tersebut. Log tidak menyertakan foto, isi buffer, URI, GPS atau lokasi file. Tidak ada pengiriman data ke server.
 
 ## Informasi dan perawatan tanaman
 
@@ -208,7 +282,7 @@ Untuk **Padi Sehat**, tampilan hanya menyampaikan bagian pada foto tampak sehat 
 
 - Model, label dan informasi perawatan ada di perangkat. Aplikasi tidak memerlukan izin internet. Gunakan foto yang tersedia secara lokal saat tanpa jaringan. Membuka situs referensi melalui browser terpisah memerlukan koneksi.
 - Kamera sistem menulis file sementara di cache melalui FileProvider. File dihapus setelah dibaca atau dibatalkan. Pemilih foto memberi akses ke gambar pilihan. Riwayat tidak menyalin foto asli.
-- `LocalHistoryRepository` menyimpan JSON di SharedPreferences `corn_history`, kunci `records`. Maksimal **100 hasil terbaru gabungan**. Nama enum lama dipertahankan dan rekaman tanpa tanaman dibaca sebagai jagung. Rincian menggunakan tanaman dan skor rekaman, lalu menerapkan aturan tampilan saat ini.
+- `LocalHistoryRepository` menyimpan JSON di SharedPreferences `corn_history`, kunci `records`. Maksimal **100 hasil terbaru gabungan**. Nama enum lama dipertahankan dan rekaman tanpa tanaman dibaca sebagai jagung. Rekaman baru menyimpan `validationStatus` dan indikator `appearanceWarning` jika diperlukan. Rincian memakai tanaman dan keputusan yang tersimpan. Untuk rekaman lama tanpa status, aturan sekarang diterapkan pada skor asli. Rekaman dengan skor tidak lengkap tetap dapat dibuka tanpa menyatakan diagnosis.
 - Hapus semua memerlukan konfirmasi dan berlaku untuk **kedua tanaman** walaupun filter aktif. Foto pratinjau berada di memori dan dapat hilang bila proses Android dihentikan.
 
 ## Instalasi dan menjalankan aplikasi
@@ -225,6 +299,7 @@ Dari terminal PowerShell di root proyek jalankan perintah berikut.
 
 ```powershell
 .\gradlew.bat :composeApp:testDebugUnitTest
+.\gradlew.bat :composeApp:testReleaseUnitTest
 .\gradlew.bat :composeApp:lintDebug
 .\gradlew.bat :composeApp:assembleDebug
 ```
@@ -237,12 +312,52 @@ Jika semua dependensi sudah tersedia di cache, Gradle juga dapat dijalankan deng
 
 ## Verifikasi dan batas pengujian
 
-Pada 1 Januari 2027, **24 dari 24 unit test lulus**, APK debug berhasil dibangun dengan LiteRT asli dan lint mencatat 0 error serta 38 peringatan. Aset di APK identik dengan aset sumber. Pengujian piksel memakai pola sintetis. Tes navigasi memeriksa transisi state dan serialisasi. Tidak ada perangkat aktif di ADB saat pemeriksaan. Kamera, galeri, inferensi Android, rotasi, keterbacaan dan mode pesawat belum diuji langsung pada sesi ini. Lihat [rincian dan skenario uji perangkat](BUILD_VERIFICATION.md).
+Pada 1 Januari 2027, **60 dari 60 unit test lulus** pada masing-masing varian debug dan release, APK debug berhasil dibangun dengan LiteRT asli dan lint mencatat 0 error serta 38 peringatan. Aset di APK identik dengan aset sumber. Pengujian piksel memakai pola sintetis. Tes navigasi memeriksa transisi state dan serialisasi. Tidak ada perangkat aktif di ADB saat pemeriksaan. Kamera, galeri, inferensi Android, rotasi, keterbacaan dan mode pesawat belum diuji langsung pada sesi ini. Lihat [rincian dan skenario uji perangkat](BUILD_VERIFICATION.md).
 
-## Roadmap
+### Checklist manual
+
+- [ ] Uji daun jagung dan padi yang hijau, sakit, kuning, kering dan bercak.
+- [ ] Uji objek lain seperti tangan, sandal, botol hijau, rumput, daun tanaman lain dan kendaraan. Catat setiap hasil aktual tanpa mengasumsikan semuanya ditolak.
+- [ ] Uji gambar buram, gelap, terang, cahaya dari belakang, resolusi kecil, polos dan rusak.
+- [ ] Uji kamera dan galeri, foto ulang, konfirmasi, ganti tanaman, Kembali, ketukan ganda, rotasi, riwayat berperingatan dan mode pesawat.
+
+[Checklist lengkap Fase 1 dan cara pencatatan](BUILD_VERIFICATION.md#checklist-pengujian-manual-fase-1) memisahkan uji perangkat yang masih terbuka dari hasil tes otomatis.
+
+## Roadmap Fase 2 — belum aktif
+
+### Integrasi model validasi objek
+
+Antarmuka `LeafValidator.validate(ValidationImage, PlantType)` menerima piksel dan dimensi gambar tanpa API Android. Implementasi bawaan Fase 1 adalah `HeuristicLeafValidator`. Untuk Fase 2, siapkan `TfliteLeafValidator` di `androidMain` hanya setelah kontrak model tersedia dan terverifikasi.
+
+1. Periksa urutan label calon model. Rancangan awal adalah indeks 0 `corn_leaf`, 1 `rice_leaf`, 2 `other`. Verifikasi ulang ukuran, tipe tensor, kuantisasi, skala, warna dan keluaran terhadap aset aktual.
+2. Gunakan preprocessing khusus validator dan ukuran analisis yang sesuai. Sesuaikan ekstraksi piksel validator bila perlu. Pertahankan bitmap dan pipeline kedua model penyakit.
+3. Petakan hasil ke `Plausible` dengan jenis tanaman terdeteksi, `Uncertain`, `NonLeaf`, `PlantMismatch` atau `ValidationFailed`. Ketidaksesuaian tanaman dan objek lain menghentikan inferensi penyakit. Jangan mengganti pilihan tanaman secara otomatis.
+4. Berikan implementasi melalui parameter `leafValidator` pada konstruksi `ValidationDecisionEngine`. Kelola interpreter baru sesuai siklus pemiliknya dan uji ulang keputusan. Layar serta alur analisis ViewModel dapat digunakan kembali.
+
+```mermaid
+flowchart TD
+    A[Kamera atau galeri] --> B{Kualitas gambar}
+    B -->|Buruk| R[Periksa ulang]
+    B -->|Lolos| C[TFLite Leaf Validator]
+    C --> D[Corn Leaf]
+    C --> E[Rice Leaf]
+    C --> F[Other]
+    C -->|Ragu atau gagal| R
+    F --> R
+    D --> G{Sesuai tanaman pilihan?}
+    E --> G
+    G -->|Tidak| R
+    G -->|Jagung| H[Model penyakit jagung]
+    G -->|Padi| I[Model penyakit padi]
+    H --> J{Evaluasi skor}
+    I --> J
+    J -->|Meragukan| R
+    J -->|Diterima| K[Hasil pemeriksaan]
+```
+
+### Pengembangan berikutnya
 
 - Evaluasi lapangan dan kalibrasi ambang per tanaman, kamera dan kondisi cahaya.
-- Model validasi objek dan klasifikasi dua tahap (*two-stage classification*).
 - Kelas jagung sehat dan tambahan jenis tanaman.
 - Optimasi ukuran model, penggunaan memori dan latensi berdasarkan pengukuran perangkat.
 - Host dan integrasi iOS.

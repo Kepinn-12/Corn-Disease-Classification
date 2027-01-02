@@ -1,8 +1,8 @@
 package id.kkn.corndisease.shared
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 import kotlin.math.abs
-import kotlin.math.roundToInt
 
 enum class ConditionCategory(val title: String) {
     DISEASE("Penyakit"), PEST("Hama"), HEALTHY("Sehat")
@@ -34,14 +34,16 @@ enum class Disease(
         fun forPlant(plant: PlantType) = entries.filter { it.plant == plant }
 
         fun fromLabel(label: String): Disease = entries.firstOrNull { it.modelLabel == label }
-            ?: error("Label model tidak dikenali: $label")
+            ?: throw InvalidOutputException()
     }
 }
 
 @Serializable
-data class DiseaseScore(val disease: Disease, val probability: Float) {
-    val percent: Int get() = (probability * 100).roundToInt()
-}
+data class DiseaseScore(val disease: Disease, val probability: Float)
+
+// Preserve the previous decoding tolerance for stored records, including partial scores.
+private const val LEGACY_SUM_TOLERANCE = 0.01
+private val defaultValidator = PredictionValidator()
 
 @Serializable
 data class Prediction(val scores: List<DiseaseScore>, val plant: PlantType = PlantType.JAGUNG) {
@@ -49,38 +51,26 @@ data class Prediction(val scores: List<DiseaseScore>, val plant: PlantType = Pla
         require(scores.isNotEmpty() && scores.map { it.disease }.distinct().size == scores.size)
         require(scores.all { it.disease.plant == plant })
         require(scores.all { it.probability.isFinite() && it.probability in 0f..1f })
-        require(abs(scores.sumOf { it.probability.toDouble() } - 1.0) < 0.01)
+        require(abs(scores.sumOf { it.probability.toDouble() } - 1.0) < LEGACY_SUM_TOLERANCE)
     }
-    @kotlinx.serialization.Transient
+    @Transient
     val ranked = scores.sortedByDescending { it.probability }
     val best: DiseaseScore get() = ranked.first()
-    val lowConfidence: Boolean get() = ConfidencePolicy.isUncertain(plant, ranked)
+    internal val defaultStatus: ValidationStatus get() = defaultValidator.validate(this).status
+    val lowConfidence: Boolean get() = !defaultStatus.accepted
     val suggestedDisease: Disease? get() = if (lowConfidence) null else best.disease
 }
 
-// Display heuristics only. Raw scores and their order are never changed.
-private object ConfidencePolicy {
-    const val CORN_MIN = .60f
-    const val RICE_MIN_MARGIN = .05f
-    const val RICE_UNIFORM_MULTIPLIER = 2f
-
-    fun isUncertain(plant: PlantType, ranked: List<DiseaseScore>): Boolean {
-        val first = ranked.first().probability
-        return when (plant) {
-            PlantType.JAGUNG -> first < CORN_MIN
-            PlantType.PADI -> ranked.size < 2 ||
-                first <= RICE_UNIFORM_MULTIPLIER / ranked.size ||
-                first - ranked[1].probability < RICE_MIN_MARGIN
-        }
-    }
-}
+class InvalidOutputException : IllegalArgumentException("Keluaran model tidak valid.")
 
 fun makePrediction(labels: List<String>, output: FloatArray): Prediction {
-    require(labels.isNotEmpty() && output.size == labels.size)
+    if (labels.isEmpty() || output.size != labels.size) throw InvalidOutputException()
     val plant = Disease.fromLabel(labels.first()).plant
     val conditions = Disease.forPlant(plant)
-    require(labels == conditions.map { it.modelLabel }) { "Urutan label model tidak cocok." }
-    return Prediction(conditions.mapIndexed { index, disease -> DiseaseScore(disease, output[index]) }, plant)
+    if (labels != conditions.map { it.modelLabel }) throw InvalidOutputException()
+    val scores = conditions.mapIndexed { index, disease -> DiseaseScore(disease, output[index]) }
+    if (!scores.isSoftmaxDistribution()) throw InvalidOutputException()
+    return Prediction(scores, plant)
 }
 
 @Serializable
@@ -90,7 +80,18 @@ data class DetectionRecord(
     val prediction: Prediction,
     val timestampMillis: Long? = null,
     val classId: String? = null,
-)
+    val validationStatus: ValidationStatus? = null,
+    val appearanceWarning: Boolean = false,
+) {
+    // Only legacy records need today's thresholds. Preserve the original decision for new scans.
+    @Transient
+    val displayStatus: ValidationStatus = when {
+        validationStatus == null -> prediction.defaultStatus
+        !prediction.hasValidOutput() -> ValidationStatus.INVALID
+        appearanceWarning && validationStatus == ValidationStatus.ACCEPTED -> ValidationStatus.ACCEPTED_WITH_WARNING
+        else -> validationStatus
+    }
+}
 
 interface HistoryRepository {
     suspend fun read(): List<DetectionRecord>

@@ -7,6 +7,7 @@ import id.kkn.corndisease.shared.PlantType
 import id.kkn.corndisease.shared.Prediction
 import id.kkn.corndisease.shared.makePrediction
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.tensorflow.lite.DataType
 import org.tensorflow.lite.Interpreter
@@ -29,7 +30,9 @@ internal class LiteRtCornClassifier(private val context: Context) {
 
     suspend fun classify(bitmap: Bitmap, plant: PlantType): Prediction = withContext(Dispatchers.Default) {
         synchronized(this@LiteRtCornClassifier) {
+            ensureActive()
             if (loadedPlant != plant) load(plant)
+            ensureActive()
             val output = Array(1) { FloatArray(labels.size) }
             checkNotNull(interpreter).run(rgbFloatBuffer(bitmap), output)
             makePrediction(labels, output[0])

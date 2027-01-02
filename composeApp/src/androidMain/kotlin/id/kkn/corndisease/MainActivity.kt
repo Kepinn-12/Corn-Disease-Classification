@@ -14,6 +14,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import id.kkn.corndisease.shared.CornApp
 import id.kkn.corndisease.shared.PlantType
+import id.kkn.corndisease.shared.ValidationReason
 import java.io.File
 
 class MainActivity : ComponentActivity() {
@@ -34,7 +35,7 @@ class MainActivity : ComponentActivity() {
                 model.receivePhoto(uri, file)
             } else {
                 file.delete()
-                if (success) model.showError("Kamera menghasilkan foto kosong. Silakan ambil ulang.")
+                if (success) model.rejectPhoto(ValidationReason.INVALID_IMAGE)
             }
         }
     }
@@ -57,6 +58,7 @@ class MainActivity : ComponentActivity() {
             CornApp(scan, history, historyError,
                 backHandler = { enabled, onBack -> BackHandler(enabled, onBack) },
                 onCamera = ::openCamera, onGallery = ::openGallery,
+                onDismissDialog = model::dismissDialog,
                 onAnalyze = model::analyze, onReset = model::reset, onSelectPlant = model::selectPlant,
                 onClearHistory = model::clearHistory, onRefreshHistory = model::refreshHistory)
         }

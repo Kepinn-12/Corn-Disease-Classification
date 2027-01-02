@@ -2,6 +2,7 @@ package id.kkn.corndisease.shared
 
 import kotlin.test.*
 import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.json.Json
 
 class PredictionTest {
     private val labels = listOf("karat_daun", "bercak_daun_abu_abu", "hawar_daun")
@@ -9,7 +10,7 @@ class PredictionTest {
     @Test fun preservesModelLabelOrderAndRanks() {
         val prediction = makePrediction(labels, floatArrayOf(.10f, .15f, .75f))
         assertEquals(Disease.BLIGHT, prediction.best.disease)
-        assertEquals(75, prediction.best.percent)
+        assertEquals(.75f, prediction.best.probability)
         assertFalse(prediction.lowConfidence)
     }
 
@@ -18,7 +19,9 @@ class PredictionTest {
         assertTrue(uncertain.lowConfidence)
         assertNull(uncertain.suggestedDisease)
 
-        val accepted = makePrediction(labels, floatArrayOf(.60f, .20f, .20f))
+        val formerThreshold = makePrediction(labels, floatArrayOf(.60f, .20f, .20f))
+        assertNull(formerThreshold.suggestedDisease)
+        val accepted = makePrediction(labels, floatArrayOf(.70f, .15f, .15f))
         assertFalse(accepted.lowConfidence)
         assertEquals(Disease.RUST, accepted.suggestedDisease)
     }
@@ -53,12 +56,15 @@ class PredictionTest {
 
     @Test fun legacyHistoryDefaultsToCornAndRiceRoundTrips() {
         val old = """{"id":"1","timeText":"now","prediction":{"scores":[{"disease":"RUST","probability":1.0}]}}"""
-        val legacy = kotlinx.serialization.json.Json.decodeFromString<DetectionRecord>(old)
+        val legacy = Json.decodeFromString<DetectionRecord>(old)
         assertEquals(PlantType.JAGUNG, legacy.prediction.plant)
+        assertEquals(ValidationStatus.INVALID, legacy.displayStatus)
+        assertNull(legacy.prediction.suggestedDisease)
         val rice = Disease.forPlant(PlantType.PADI).map { it.modelLabel }
         val record = DetectionRecord("2", "now", makePrediction(rice, FloatArray(10) { .1f }))
-        val json = kotlinx.serialization.json.Json.encodeToString(DetectionRecord.serializer(), record)
-        assertEquals(record, kotlinx.serialization.json.Json.decodeFromString<DetectionRecord>(json))
+        val json = Json.encodeToString(DetectionRecord.serializer(), record)
+        assertEquals(record, Json.decodeFromString<DetectionRecord>(json))
+        assertEquals(ValidationStatus.UNCERTAIN, record.displayStatus)
     }
 
     @Test fun rejectsMixedPlants() {
@@ -74,10 +80,13 @@ class PredictionTest {
     @Test fun riceLabelOrderAndEveryWinner() {
         assertEquals(riceLabels, Disease.forPlant(PlantType.PADI).map { it.modelLabel })
         riceLabels.forEachIndexed { index, label ->
-            val output = FloatArray(10) { if (it == index) .55f else .05f }
+            val output = FloatArray(10) { if (it == index) .91f else .01f }
             val p = makePrediction(riceLabels, output)
             assertEquals(label, p.suggestedDisease?.modelLabel)
             assertEquals(output.toList(), p.scores.map { it.probability })
+            val weak = makePrediction(riceLabels, FloatArray(10) { if (it == index) .55f else .05f })
+            assertEquals(label, weak.best.disease.modelLabel)
+            assertNull(weak.suggestedDisease)
         }
     }
 

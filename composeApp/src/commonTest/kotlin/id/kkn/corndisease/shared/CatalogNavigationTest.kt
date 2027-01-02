@@ -9,6 +9,8 @@ class CatalogNavigationTest {
     private val rice = makePrediction(Disease.forPlant(PlantType.PADI).map { it.modelLabel },
         FloatArray(10) { if (it == 8) 1f else 0f })
 
+    private val accepted = AnalysisDecision(ValidationStatus.ACCEPTED, emptyList(), corn)
+
     @Test fun everyConditionHasOfflineGuidance() {
         assertEquals(13, Disease.entries.size)
         assertEquals(8, Disease.forPlant(PlantType.PADI).count { it.category == ConditionCategory.DISEASE })
@@ -26,7 +28,7 @@ class CatalogNavigationTest {
     }
 
     @Test fun switchingPlantClearsScanUnlessBusy() {
-        val scan = ScanUiState(prediction = corn, quality = ImageQualityResult(ImageQualityStatus.ACCEPTABLE))
+        val scan = ScanUiState(decision = accepted, validation = PhotoValidation(PlantType.JAGUNG, Severity.PASS))
         assertEquals(ScanUiState(PlantType.PADI), scan.select(PlantType.PADI))
         assertSame(scan, scan.select(PlantType.JAGUNG))
         assertFalse(scan.canAnalyze(true))
@@ -37,7 +39,7 @@ class CatalogNavigationTest {
     }
 
     @Test fun catalogDetailAndBackPreserveGuideAndHome() {
-        val scan = ScanUiState(prediction = corn)
+        val scan = ScanUiState(decision = accepted)
         val guide = NavigationState(tab = Tab.GUIDE, guidePlant = PlantType.PADI)
         Disease.entries.forEach {
             val page = guide.copy(guidePlant = it.plant)

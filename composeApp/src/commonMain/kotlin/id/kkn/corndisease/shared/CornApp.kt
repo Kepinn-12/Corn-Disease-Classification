@@ -27,7 +27,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
+import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 
@@ -40,7 +40,10 @@ private val Quiet = Color(0xFF5A6D60)
 private val Stroke = Color(0xFFDBE2D9)
 private val Gold = Color(0xFFE7B956)
 private val Warning = Color(0xFF795311)
-private const val UNCERTAIN_RESULT_TITLE = "Hasil pemeriksaan belum meyakinkan."
+private val DiseaseScore.percent: Int get() = (probability * 100).roundToInt()
+private const val UNCERTAIN_RESULT_TITLE = "Hasil Belum Meyakinkan"
+private const val OBJECT_WARNING = "Kesesuaian objek pada foto belum dapat dipastikan."
+private val Amber = Color(0xFFFFF2D8)
 private val colors = lightColorScheme(
     primary = Forest, onPrimary = Color.White,
     primaryContainer = Leaf, onPrimaryContainer = Ink,
@@ -71,6 +74,7 @@ fun CornApp(
     onCamera: () -> Unit,
     onGallery: () -> Unit,
     onAnalyze: (Boolean) -> Unit,
+    onDismissDialog: () -> Unit,
     onReset: () -> Unit,
     onSelectPlant: (PlantType) -> Unit,
     onClearHistory: () -> Unit,
@@ -85,7 +89,7 @@ fun CornApp(
     val back: () -> Unit = {
         if (nav.tab == Tab.HOME && detail == null) onReset() else nav = nav.back()
     }
-    backHandler(nav.tab != Tab.HOME || detail != null || scan.image != null || scan.busy, back)
+    backHandler(nav.tab != Tab.HOME || detail != null || scan.image != null || scan.validation != null || scan.busy, back)
     val open: (Disease) -> Unit = {
         screens.removeState("${nav.tab}-${it.name}")
         nav = nav.open(it)
@@ -132,7 +136,7 @@ fun CornApp(
                                 BackButton("Kembali ke riwayat", back)
                                 if (record != null) {
                                     Text(record.timeText, color = Quiet)
-                                    ResultCard(record.prediction, open)
+                                    ResultCard(record.prediction, record.displayStatus, record.appearanceWarning, open)
                                 } else {
                                     Text(historyError ?: "Hasil belum tersedia. Periksa kembali daftar riwayat.")
                                 }
@@ -175,7 +179,7 @@ fun CornApp(
                 else -> screens.SaveableStateProvider("home") {
                     key(scan.plant, scan.image != null, scan.prediction != null) {
                         Page(body) {
-                            Home(scan, onCamera, onGallery, onAnalyze, onReset, onSelectPlant,
+                            Home(scan, onCamera, onGallery, onAnalyze, onDismissDialog, onReset, onSelectPlant,
                                 onHistory = {
                                     scope.launch { historyScroll.scrollToItem(0) }
                                     nav = nav.copy(tab = Tab.HISTORY, filter = null, recordId = null, historyDetail = null)
@@ -254,8 +258,8 @@ private val PlantType.coverage get() = when (this) {
 }
 
 private val PlantType.photoTip get() = when (this) {
-    PlantType.JAGUNG -> "Foto satu daun jagung dari dekat. Sertakan tepi bercak dan bagian daun di sekitarnya."
-    PlantType.PADI -> "Foto bagian yang bergejala. Pilih daun, pelepah dekat air atau pangkal malai. Untuk dugaan blas leher, sertakan leher malai."
+    PlantType.JAGUNG -> "Posisikan daun jagung di tengah. Gunakan cahaya cukup dan fokuskan kamera pada tepi bercak."
+    PlantType.PADI -> "Posisikan daun padi di tengah dengan cahaya cukup. Fokuskan kamera pada gejala, pelepah dekat air atau leher malai sesuai bagian yang diperiksa."
 }
 
 private const val FIELD_NOTE = "Daun kuning, layu atau kering juga bisa disebabkan kekurangan air atau gangguan hara. " +
@@ -276,7 +280,7 @@ private fun PlantSelector(plant: PlantType?, enabled: Boolean = true, onSelect: 
 }
 
 @Composable
-private fun Action(label: String, onClick: () -> Unit, primary: Boolean = false, icon: ImageVector? = null) {
+internal fun Action(label: String, onClick: () -> Unit, primary: Boolean = false, icon: ImageVector? = null) {
     val modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
     val shape = RoundedCornerShape(15.dp)
     val content: @Composable RowScope.() -> Unit = {
@@ -299,15 +303,15 @@ private fun PhotoActions(onCamera: () -> Unit, onGallery: () -> Unit, retry: Boo
 @Composable
 private fun Home(
     scan: ScanUiState, onCamera: () -> Unit, onGallery: () -> Unit, onAnalyze: (Boolean) -> Unit,
-    onReset: () -> Unit, onSelectPlant: (PlantType) -> Unit, onHistory: () -> Unit,
+    onDismissDialog: () -> Unit, onReset: () -> Unit, onSelectPlant: (PlantType) -> Unit, onHistory: () -> Unit,
     onGuide: () -> Unit, onOpen: (Disease) -> Unit,
 ) {
     val plant = scan.plant
     val name = plant.displayName
-    val quality = scan.quality
-    var confirm by rememberSaveable { mutableStateOf(false) }
+    val check = scan.validation
+    val result = scan.decision
     PlantSelector(plant, !scan.busy, onSelectPlant)
-    if (scan.image == null && !scan.busy) {
+    if (scan.image == null && !scan.busy && check == null) {
         Surface(shape = RoundedCornerShape(26.dp), color = Forest) {
             Column(Modifier.fillMaxWidth().padding(22.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Icon(Icons.Outlined.Spa, null, tint = Gold, modifier = Modifier.size(38.dp))
@@ -327,22 +331,28 @@ private fun Home(
         if (scan.busy) {
             LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             Text(scan.stage.title, color = Quiet)
+            if (scan.stage != ScanStage.SAVING) Action("Batalkan pemeriksaan", onReset)
         }
         scan.error?.let { InfoBox(Icons.Outlined.Info, it, MaterialTheme.colorScheme.errorContainer) }
         if (!scan.busy && scan.prediction == null) {
-            if (quality != null) {
-                InfoBox(Icons.Outlined.Info, quality.status.message,
-                    if (quality.status == ImageQualityStatus.ACCEPTABLE) Leaf else Color(0xFFECEFF1))
-                if (!quality.blocked) Action("Analisis Foto $name", {
-                    if (quality.needsConfirmation) confirm = true else onAnalyze(false)
-                }, primary = true)
+            val issue = result?.reasons?.firstOrNull() ?: check?.reason
+            if (issue != null) {
+                val message = issue.message()
+                InfoBox(if (message.advisory) Icons.Outlined.WarningAmber else Icons.Outlined.ErrorOutline,
+                    "${message.title}\n${message.description}",
+                    if (message.advisory) Amber else MaterialTheme.colorScheme.errorContainer)
+            } else if (check != null) {
+                InfoBox(Icons.Outlined.CheckCircle, "Kualitas foto cukup. Pastikan tanaman yang dipilih sesuai.", Leaf)
             }
-            PhotoActions(onCamera, onGallery, retry = scan.image != null || scan.error != null)
-            if (scan.image != null) Action("Batalkan pemeriksaan", onReset)
+            if (check != null && check.severity != Severity.REJECT) {
+                Action(if (scan.canRetry) "Coba Lagi" else "Analisis Foto $name", { onAnalyze(false) }, primary = true)
+            }
+            PhotoActions(onCamera, onGallery, retry = check != null || scan.error != null)
+            if (check != null) Action("Batalkan pemeriksaan", onReset)
         }
     }
-    if (scan.prediction != null) {
-        ResultCard(scan.prediction, onOpen, onCamera, onGallery)
+    if (result?.prediction != null && !scan.busy) {
+        ResultCard(result.prediction, result.status, result.appearanceWarning, onOpen, onCamera, onGallery)
         Action("Periksa foto lain", onReset, primary = true)
         Action("Lihat riwayat", onHistory)
     } else if (!scan.busy) {
@@ -354,47 +364,45 @@ private fun Home(
             Text("Gunakan cahaya merata, hindari pantulan dan tahan kamera sampai gambar tajam.")
         }
     }
-    if (confirm && quality?.needsConfirmation == true && !scan.busy) {
-        Dialog(onDismissRequest = { confirm = false }) {
-            Surface(shape = RoundedCornerShape(20.dp), color = Color.White) {
-                Column(Modifier.verticalScroll(rememberScrollState()).padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    SectionLabel("Periksa kembali foto $name")
-                    Text(quality.status.message)
-                    Text("Pastikan foto yang dipilih merupakan bagian tanaman jagung atau padi sesuai pilihan Anda.")
-                    Action("Ambil foto ulang", { confirm = false; onCamera() }, primary = true)
-                    Action("Pilih dari galeri", { confirm = false; onGallery() })
-                    Action("Tetap analisis", { confirm = false; onAnalyze(true) })
-                }
-            }
-        }
+    scan.dialog?.let { reason ->
+        ValidationDialog(
+            reason, onCamera, onGallery, onDismissDialog,
+            onConfirm = if (scan.needsConfirmation && scan.canAnalyze(true)) ({ onAnalyze(true) }) else null,
+            onRetry = if (scan.canRetry) ({ onAnalyze(false) }) else null,
+        )
     }
 }
 
 @Composable
 private fun ResultCard(
-    prediction: Prediction, onOpen: (Disease) -> Unit,
+    prediction: Prediction, status: ValidationStatus, appearanceWarning: Boolean, onOpen: (Disease) -> Unit,
     onCamera: (() -> Unit)? = null, onGallery: (() -> Unit)? = null,
 ) {
-    val disease = prediction.suggestedDisease
+    val disease = if (status.accepted) prediction.best.disease else null
     val healthy = disease?.category == ConditionCategory.HEALTHY
-    val surface = when {
-        disease == null -> Color(0xFFFFF2D8)
-        healthy -> Leaf
-        else -> Color(0xFFFFE9E3)
-    }
+    val surface = if (status == ValidationStatus.ACCEPTED) Leaf else Amber
     Surface(shape = RoundedCornerShape(23.dp), color = surface) {
         Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Hasil pemeriksaan · ${prediction.plant.displayName}", fontWeight = FontWeight.SemiBold)
             if (disease == null) {
-                SectionLabel(UNCERTAIN_RESULT_TITLE, Warning)
-                Text("Silakan ambil foto ulang dari jarak yang lebih dekat dengan pencahayaan yang cukup.")
+                if (status == ValidationStatus.INVALID) {
+                    SectionLabel("Rekaman Tidak Lengkap", Warning)
+                    Text("Skor tersimpan belum cukup untuk menentukan kondisi.")
+                } else {
+                    SectionLabel(UNCERTAIN_RESULT_TITLE, Warning)
+                    Text(ValidationReason.LOW_CONFIDENCE.message().description)
+                }
                 if (onCamera != null && onGallery != null) PhotoActions(onCamera, onGallery, retry = true)
             } else {
-                Text("Dugaan awal · ${disease.category.title}", color = if (healthy) Forest else Color(0xFF903220))
+                Text("Indikasi awal · ${disease.category.title}", color = if (healthy) Forest else Color(0xFF903220))
                 Text(disease.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 Text("Skor model ${prediction.best.percent}%", fontWeight = FontWeight.Bold)
                 Text(disease.info.parts)
+                Text(if (status == ValidationStatus.ACCEPTED_WITH_WARNING) {
+                    ValidationReason.MODERATE_CONFIDENCE.message().description
+                } else {
+                    "Hasil ini merupakan identifikasi awal berdasarkan foto dan perlu dikonfirmasi melalui pemeriksaan lebih lanjut."
+                })
                 if (healthy) {
                     Text(disease.info.description)
                     Text(disease.info.cause)
@@ -402,6 +410,7 @@ private fun ResultCard(
             }
         }
     }
+    if (appearanceWarning) InfoBox(Icons.Outlined.WarningAmber, OBJECT_WARNING, Amber)
     if (disease != null) {
         Panel {
             SectionLabel("Langkah pertama")
@@ -411,26 +420,35 @@ private fun ResultCard(
         }
     }
     Panel {
-        SectionLabel("Skor prediksi model")
-        Text("Skor menunjukkan pilihan model di antara kelas yang tersedia. Skor tidak mengukur tingkat keparahan.", color = Quiet)
-        val scores = prediction.ranked
-        var expanded by rememberSaveable { mutableStateOf(false) }
-        (if (expanded) scores else scores.take(3)).forEach { score ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(score.disease.title, Modifier.weight(1f))
-                Text("${score.percent}%", fontWeight = FontWeight.SemiBold)
-            }
-            LinearProgressIndicator(progress = { score.probability },
-                modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(6.dp)),
-                color = if (disease == null) Warning else Forest, trackColor = Cream)
+        if (disease == null) {
+            Expandable("Lihat skor prediksi model") { ScoreList(prediction, Warning) }
+        } else {
+            SectionLabel("Skor prediksi model")
+            ScoreList(prediction, Forest)
         }
-        if (scores.size > 3) {
-            Action(if (expanded) "Tampilkan 3 skor teratas" else "Lihat semua ${scores.size} skor",
-                { expanded = !expanded })
-        }
-        Text(prediction.plant.coverage, color = Quiet)
     }
     InfoBox(Icons.Outlined.Info, FIELD_NOTE)
+}
+
+@Composable
+private fun ScoreList(prediction: Prediction, barColor: Color) {
+    Text("Skor menunjukkan pilihan model di antara kelas yang tersedia. Skor tidak mengukur tingkat keparahan.", color = Quiet)
+    val scores = prediction.ranked
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    (if (expanded) scores else scores.take(3)).forEach { score ->
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(score.disease.title, Modifier.weight(1f))
+            Text("${score.percent}%", fontWeight = FontWeight.SemiBold)
+        }
+        LinearProgressIndicator(progress = { score.probability },
+            modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(6.dp)),
+            color = barColor, trackColor = Cream)
+    }
+    if (scores.size > 3) {
+        Action(if (expanded) "Tampilkan 3 skor teratas" else "Lihat semua ${scores.size} skor",
+            { expanded = !expanded })
+    }
+    Text(prediction.plant.coverage, color = Quiet)
 }
 
 @Composable
@@ -457,10 +475,15 @@ private fun HistoryHeader(
 @Composable
 private fun HistoryCard(record: DetectionRecord, onClick: () -> Unit) {
     val prediction = record.prediction
-    val disease = prediction.suggestedDisease
+    val status = record.displayStatus
+    val disease = if (status.accepted) prediction.best.disease else null
     ClickablePanel(onClick) {
         Text(prediction.plant.displayName, color = Forest, fontWeight = FontWeight.Bold)
-        SectionLabel(disease?.title ?: UNCERTAIN_RESULT_TITLE, if (disease == null) Warning else Ink)
+        val label = if (status == ValidationStatus.INVALID) "Rekaman Tidak Lengkap" else UNCERTAIN_RESULT_TITLE
+        SectionLabel(disease?.title ?: label, if (disease == null) Warning else Ink)
+        if (status == ValidationStatus.ACCEPTED_WITH_WARNING) {
+            Text(if (record.appearanceWarning) OBJECT_WARNING else "Perlu konfirmasi", color = Warning)
+        }
         if (disease != null) Text("${disease.category.title} · Skor ${prediction.best.percent}%")
         Text(record.timeText, color = Quiet)
     }
@@ -485,7 +508,7 @@ private fun Guide(plant: PlantType, onPlant: (PlantType) -> Unit, onOpen: (Disea
         }
         Expandable("Cara membaca hasil") {
             Text("Model membandingkan foto dengan kelas yang tersedia. Skor tinggi tidak menjamin hasil benar dan tidak mengukur keparahan.")
-            Text("Cocokkan ciri di kebun. Bila ragu, ulangi foto atau hubungi penyuluh.")
+            Text("Cocokkan ciri di kebun. Bila ragu, ulangi foto atau hubungi penyuluh. Hasil yang belum meyakinkan tidak masuk riwayat.")
         }
     }
     SectionLabel("Katalog ${plant.displayName} · ${conditions.size} kondisi")
@@ -514,7 +537,7 @@ private fun Guide(plant: PlantType, onPlant: (PlantType) -> Unit, onOpen: (Disea
         }
         Expandable("Keterbatasan model") {
             Text(plant.coverage)
-            Text("Pemeriksaan kualitas hanya memperkirakan cahaya, warna dan ketajaman. Objek lain tetap bisa mendapat skor tinggi.")
+            Text("Pemeriksaan cahaya, ketajaman, warna dan pola foto belum bisa memastikan jenis tanaman. Objek lain tetap bisa mendapat skor tinggi.")
             Text(FIELD_NOTE)
         }
         Expandable("Sumber informasi") {

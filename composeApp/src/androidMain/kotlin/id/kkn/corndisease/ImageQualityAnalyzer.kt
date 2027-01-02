@@ -1,14 +1,14 @@
 package id.kkn.corndisease
 
 import android.graphics.Bitmap
-import id.kkn.corndisease.shared.ImageValidationPolicy
-import id.kkn.corndisease.shared.evaluatePixels
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import id.kkn.corndisease.shared.ImageQualityConfig
+import id.kkn.corndisease.shared.ValidationImage
 import kotlin.math.roundToInt
 
-internal class ImageQualityAnalyzer(private val policy: ImageValidationPolicy = ImageValidationPolicy()) {
-    suspend fun inspect(source: Bitmap) = withContext(Dispatchers.Default) {
+internal class ImageQualityAnalyzer(private val policy: ImageQualityConfig) {
+    // Called on Dispatchers.Default. The source is shared by preview and disease inference.
+    fun extract(photo: DecodedPhoto): ValidationImage {
+        val source = photo.bitmap
         val scale = minOf(1f, policy.maxSide.toFloat() / maxOf(source.width, source.height))
         val width = (source.width * scale).roundToInt().coerceAtLeast(1)
         val height = (source.height * scale).roundToInt().coerceAtLeast(1)
@@ -16,7 +16,7 @@ internal class ImageQualityAnalyzer(private val policy: ImageValidationPolicy = 
         try {
             val pixels = IntArray(width * height)
             thumbnail.getPixels(pixels, 0, width, 0, 0, width, height)
-            evaluatePixels(pixels, width, height, policy)
+            return ValidationImage(width, height, pixels, photo.originalWidth, photo.originalHeight)
         } finally {
             if (thumbnail !== source) thumbnail.recycle()
         }
