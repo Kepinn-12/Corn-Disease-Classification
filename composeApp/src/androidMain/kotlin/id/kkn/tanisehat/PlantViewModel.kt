@@ -1,4 +1,4 @@
-package id.kkn.corndisease
+package id.kkn.tanisehat
 
 import android.app.Application
 import android.content.pm.ApplicationInfo
@@ -9,15 +9,15 @@ import android.util.Log
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import id.kkn.corndisease.shared.DetectionRecord
-import id.kkn.corndisease.shared.PhotoValidation
-import id.kkn.corndisease.shared.PlantType
-import id.kkn.corndisease.shared.ScanStage
-import id.kkn.corndisease.shared.ScanUiState
-import id.kkn.corndisease.shared.Severity
-import id.kkn.corndisease.shared.ValidationConfig
-import id.kkn.corndisease.shared.ValidationDecisionEngine
-import id.kkn.corndisease.shared.ValidationReason
+import id.kkn.tanisehat.shared.DetectionRecord
+import id.kkn.tanisehat.shared.PhotoValidation
+import id.kkn.tanisehat.shared.PlantType
+import id.kkn.tanisehat.shared.ScanStage
+import id.kkn.tanisehat.shared.ScanUiState
+import id.kkn.tanisehat.shared.Severity
+import id.kkn.tanisehat.shared.ValidationConfig
+import id.kkn.tanisehat.shared.ValidationDecisionEngine
+import id.kkn.tanisehat.shared.ValidationReason
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -35,12 +35,12 @@ import java.util.Locale
 import java.util.UUID
 import kotlin.coroutines.EmptyCoroutineContext
 
-class CornViewModel(application: Application) : AndroidViewModel(application) {
+class PlantViewModel(application: Application) : AndroidViewModel(application) {
     private val config = ValidationConfig()
     private val imageReader = AndroidImageReader(application, config.quality.minOriginalSide)
     private val extractor = ImageQualityAnalyzer(config.quality)
     private val engine = ValidationDecisionEngine(config)
-    private val classifier = LiteRtCornClassifier(application)
+    private val classifier = LiteRtPlantClassifier(application)
     private val repository = LocalHistoryRepository(application)
     private val historyUpdates = Mutex()
     private val debug = application.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0

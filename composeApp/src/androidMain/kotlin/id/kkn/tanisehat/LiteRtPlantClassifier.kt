@@ -1,13 +1,13 @@
-package id.kkn.corndisease
+package id.kkn.tanisehat
 
 import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.graphics.Bitmap
 import android.util.Log
-import id.kkn.corndisease.shared.Disease
-import id.kkn.corndisease.shared.PlantType
-import id.kkn.corndisease.shared.Prediction
-import id.kkn.corndisease.shared.makePrediction
+import id.kkn.tanisehat.shared.Disease
+import id.kkn.tanisehat.shared.PlantType
+import id.kkn.tanisehat.shared.Prediction
+import id.kkn.tanisehat.shared.makePrediction
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -25,14 +25,14 @@ import kotlin.math.floor
  * Runs the selected model offline using the bundled LiteRT runtime.
  * Do not externally normalize: both models include preprocessing.
  */
-internal class LiteRtCornClassifier(private val context: Context) {
+internal class LiteRtPlantClassifier(private val context: Context) {
     private val debug = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
     private var interpreter: Interpreter? = null
     private var loadedPlant: PlantType? = null
     private var labels: List<String> = emptyList()
 
     suspend fun classify(bitmap: Bitmap, plant: PlantType): Prediction = withContext(Dispatchers.Default) {
-        synchronized(this@LiteRtCornClassifier) {
+        synchronized(this@LiteRtPlantClassifier) {
             ensureActive()
             if (loadedPlant != plant) load(plant)
             ensureActive()
@@ -51,7 +51,7 @@ internal class LiteRtCornClassifier(private val context: Context) {
                 }
                 val scores = labels.zip(output[0].asList()).joinToString { (label, score) -> "$label=$score" }
                 val winner = prediction.best.disease.modelLabel
-                Log.d("CornInference", "plant=$plant inputMin=$min inputMax=$max scores=[$scores] index=${labels.indexOf(winner)} label=$winner")
+                Log.d("PlantInference", "plant=$plant inputMin=$min inputMax=$max scores=[$scores] index=${labels.indexOf(winner)} label=$winner")
             }
             prediction
         }
@@ -83,7 +83,7 @@ internal class LiteRtCornClassifier(private val context: Context) {
             check(input.shape().contentEquals(intArrayOf(1, SIZE, SIZE, 3)) && input.dataType() == DataType.FLOAT32) { "Tensor masukan $prefix tidak sesuai." }
             check(output.shape().contentEquals(intArrayOf(1, newLabels.size)) && output.dataType() == DataType.FLOAT32) { "Tensor keluaran $prefix tidak sesuai." }
             if (debug && plant == PlantType.JAGUNG) {
-                Log.d("CornInference", "plant=$plant asset=$modelPath " +
+                Log.d("PlantInference", "plant=$plant asset=$modelPath " +
                     "input=${input.shape().contentToString()}/${input.dataType()} " +
                     "output=${output.shape().contentToString()}/${output.dataType()}")
             }

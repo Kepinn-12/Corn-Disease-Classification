@@ -1,4 +1,4 @@
-package id.kkn.corndisease
+package id.kkn.tanisehat
 
 import android.content.Context
 import android.graphics.Bitmap

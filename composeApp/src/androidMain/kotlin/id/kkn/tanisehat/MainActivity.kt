@@ -1,4 +1,4 @@
-package id.kkn.corndisease
+package id.kkn.tanisehat
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -12,13 +12,13 @@ import androidx.core.content.FileProvider
 import androidx.lifecycle.ViewModelProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import id.kkn.corndisease.shared.CornApp
-import id.kkn.corndisease.shared.PlantType
-import id.kkn.corndisease.shared.ValidationReason
+import id.kkn.tanisehat.shared.TaniSehatApp
+import id.kkn.tanisehat.shared.PlantType
+import id.kkn.tanisehat.shared.ValidationReason
 import java.io.File
 
 class MainActivity : ComponentActivity() {
-    private val model: CornViewModel by lazy { ViewModelProvider(this)[CornViewModel::class.java] }
+    private val model: PlantViewModel by lazy { ViewModelProvider(this)[PlantViewModel::class.java] }
     private var pendingCamera: File? = null
     private var pickingImage = false
 
@@ -42,6 +42,12 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.setBackgroundDrawableResource(R.color.forest)
+        if (android.os.Build.VERSION.SDK_INT >= 31) {
+            splashScreen.setOnExitAnimationListener { splash ->
+                splash.animate().alpha(0f).setDuration(200).withEndAction { splash.remove() }.start()
+            }
+        }
         pickingImage = savedInstanceState?.getBoolean("picking_image") == true
         pendingCamera = savedInstanceState?.getString("camera_file")?.let(::File)
         savedInstanceState?.getString("selected_plant")?.let { name ->
@@ -55,7 +61,7 @@ class MainActivity : ComponentActivity() {
             val scan by model.scan.collectAsState()
             val history by model.history.collectAsState()
             val historyError by model.historyError.collectAsState()
-            CornApp(scan, history, historyError,
+            TaniSehatApp(scan, history, historyError,
                 backHandler = { enabled, onBack -> BackHandler(enabled, onBack) },
                 onCamera = ::openCamera, onGallery = ::openGallery,
                 onDismissDialog = model::dismissDialog,

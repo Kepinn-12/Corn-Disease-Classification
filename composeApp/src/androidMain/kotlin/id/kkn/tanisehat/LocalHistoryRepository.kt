@@ -1,8 +1,8 @@
-package id.kkn.corndisease
+package id.kkn.tanisehat
 
 import android.content.Context
-import id.kkn.corndisease.shared.DetectionRecord
-import id.kkn.corndisease.shared.HistoryRepository
+import id.kkn.tanisehat.shared.DetectionRecord
+import id.kkn.tanisehat.shared.HistoryRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -12,6 +12,7 @@ import kotlinx.serialization.json.Json
 
 /** Stores only classification records, never photo files. */
 internal class LocalHistoryRepository(context: Context) : HistoryRepository {
+    // Keep the original preference file and records key for in-place updates.
     private val prefs = context.getSharedPreferences("corn_history", Context.MODE_PRIVATE)
     private val lock = Mutex()
     private val json = Json { ignoreUnknownKeys = true }

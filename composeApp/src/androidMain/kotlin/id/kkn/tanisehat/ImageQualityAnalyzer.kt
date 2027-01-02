@@ -1,8 +1,8 @@
-package id.kkn.corndisease
+package id.kkn.tanisehat
 
 import android.graphics.Bitmap
-import id.kkn.corndisease.shared.ImageQualityConfig
-import id.kkn.corndisease.shared.ValidationImage
+import id.kkn.tanisehat.shared.ImageQualityConfig
+import id.kkn.tanisehat.shared.ValidationImage
 import kotlin.math.roundToInt
 
 internal class ImageQualityAnalyzer(private val policy: ImageQualityConfig) {
