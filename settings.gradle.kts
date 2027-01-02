@@ -1,4 +1,4 @@
-rootProject.name = "KKN-Corn-Disease"
+rootProject.name = "KKN-Plant-Disease"
 enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
 pluginManagement {
     repositories {
