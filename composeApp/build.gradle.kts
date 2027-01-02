@@ -24,6 +24,7 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             implementation(compose.runtime)
+            implementation(compose.components.resources)
             implementation(compose.foundation)
             implementation(compose.material3)
             implementation(compose.materialIconsExtended)
@@ -47,8 +48,10 @@ kotlin {
     }
 }
 
+compose.resources { packageOfResClass = "id.kkn.tanisehat.art" }
+
 android {
-    namespace = "id.kkn.corndisease"
+    namespace = "id.kkn.tanisehat"
     compileSdk = 35
     defaultConfig {
         applicationId = "id.kkn.corndisease"

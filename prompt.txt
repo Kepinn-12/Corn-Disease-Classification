@@ -1,10 +1,12 @@
+Arsip instruksi integrasi padi sebelum rebranding. TaniSehat kini mendukung jagung dan padi secara offline. Uraian kondisi awal berikut bersifat historis.
+
 Act as a Senior Android Engineer, Kotlin Multiplatform
 Developer, and On-Device Machine Learning Engineer.
 
 You are working inside an EXISTING Android application:
 
-Corn-Disease-Classification
-Project: KKN-Corn-Disease
+TaniSehat
+Project: KKN-Plant-Disease
 
 This application is part of an Indonesian university
 community service program (KKN).
@@ -131,8 +133,8 @@ Inspect the actual project structure.
 Pay particular attention to:
 
 - MainActivity.kt
-- CornViewModel.kt
-- CornApp.kt
+- PlantViewModel.kt
+- TaniSehatApp.kt
 - ScanUiState.kt
 - Existing classification classes
 - Existing TensorFlow Lite implementation
@@ -518,7 +520,7 @@ Do not change camera or gallery UI design.
 
 # PHASE 9 — UPDATE EXISTING VIEWMODEL AND STATE
 
-Inspect CornViewModel.kt and ScanUiState.kt.
+Inspect PlantViewModel.kt and ScanUiState.kt.
 
 Implement plant-aware state management while preserving
 the existing public behavior.
