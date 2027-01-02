@@ -1,4 +1,4 @@
-package id.kkn.corndisease.shared
+package id.kkn.tanisehat.shared.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ErrorOutline
@@ -25,6 +24,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import id.kkn.tanisehat.art.*
+import id.kkn.tanisehat.shared.*
+import id.kkn.tanisehat.shared.ui.illustrations.*
+import id.kkn.tanisehat.shared.ui.theme.*
 
 internal data class ValidationMessage(val title: String, val description: String, val advisory: Boolean = false)
 
@@ -88,13 +91,19 @@ internal fun ValidationDialog(
     Dialog(onDismissRequest = onDismiss) {
         Surface(
             modifier = Modifier.fillMaxWidth().semantics { paneTitle = message.title },
-            shape = RoundedCornerShape(20.dp),
+            shape = Curve,
             color = MaterialTheme.colorScheme.surface,
         ) {
             Column(
                 Modifier.verticalScroll(rememberScrollState()).padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                Art(when (reason) {
+                    ValidationReason.BLURRY, ValidationReason.LOW_CONTRAST -> Res.drawable.blur
+                    ValidationReason.APPEARANCE, ValidationReason.PLANT_MISMATCH,
+                    ValidationReason.NON_LEAF -> Res.drawable.camera
+                    else -> Res.drawable.failure
+                }, 96)
                 Icon(
                     if (message.advisory) Icons.Outlined.WarningAmber else Icons.Outlined.ErrorOutline,
                     if (message.advisory) "Perhatian" else "Pemeriksaan dihentikan",

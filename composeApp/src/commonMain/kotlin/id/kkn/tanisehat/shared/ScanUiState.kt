@@ -1,4 +1,4 @@
-package id.kkn.corndisease.shared
+package id.kkn.tanisehat.shared
 
 import androidx.compose.ui.graphics.ImageBitmap
 

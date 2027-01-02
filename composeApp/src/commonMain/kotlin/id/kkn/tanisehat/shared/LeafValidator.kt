@@ -1,4 +1,4 @@
-package id.kkn.corndisease.shared
+package id.kkn.tanisehat.shared
 
 import kotlin.math.PI
 import kotlin.math.atan2
