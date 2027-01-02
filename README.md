@@ -1,6 +1,6 @@
 # JagungSehat — Pemeriksaan jagung dan padi
 
-JagungSehat adalah aplikasi Android untuk membantu petani mencocokkan gejala pada tanaman dengan **13 kondisi jagung dan padi**. Pengguna memilih tanaman dan memotret bagian yang ingin diperiksa. Analisis, panduan dan riwayat tersedia **offline** tanpa akun, server atau API eksternal.
+JagungSehat adalah aplikasi Android untuk membantu petani mencocokkan gejala pada tanaman dengan **14 kondisi jagung dan padi**. Pengguna memilih tanaman dan memotret bagian yang ingin diperiksa. Analisis, panduan dan riwayat tersedia **offline** tanpa akun, server atau API eksternal.
 
 ## Latar belakang dan tujuan
 
@@ -20,7 +20,7 @@ Aplikasi ini dikembangkan untuk program kerja KKN di **Desa Sidomukti, Kecamatan
 | Inferensi | Dua model LiteRT terbundel. Padi berstatus eksperimental menurut metadata |
 | Hasil | Jenis tanaman, kategori, bagian tanaman, langkah pertama dan skor. Hasil meragukan diarahkan ke foto ulang |
 | Riwayat | Hanya hasil diterima, termasuk peringatan tersimpan. Filter Semua, Jagung dan Padi, rincian serta konfirmasi hapus semua |
-| Panduan | 3 kartu jagung, 10 kartu padi, pencarian nama pada padi dan detail offline |
+| Panduan | 4 kartu jagung, 10 kartu padi, pencarian nama pada padi dan detail offline |
 | iOS | Target framework opsional. Aplikasi dan integrasi perangkat belum tersedia |
 
 Status implementasi dibedakan dari hasil uji perangkat di [catatan verifikasi](BUILD_VERIFICATION.md).
@@ -28,8 +28,8 @@ Status implementasi dibedakan dari hasil uji perangkat di [catatan verifikasi](B
 ## Panduan pemakaian
 
 1. Pilih tanaman di **Beranda**. Mengganti tanaman membersihkan foto dan hasil yang sedang dibuka. Pemilih dikunci saat pemrosesan.
-2. Buka kamera atau pilih foto dari galeri. Gunakan cahaya merata dan pastikan fokus tajam. Untuk jagung, sertakan bercak dan bagian daun di sekelilingnya. Untuk padi, foto daun, pelepah bawah atau leher malai sesuai gejala.
-3. Periksa nama tanaman dan pratinjau. Untuk foto yang lolos, tekan **Analisis Foto Jagung** atau **Analisis Foto Padi**. Bila kualitas tidak memadai, gunakan **Ambil Foto Ulang** atau **Pilih Foto Lain**. Bila tampilan daun meragukan, **Tetap Periksa** akan langsung memproses foto yang sama.
+2. Tekan **Buka kamera** untuk melihat panduan singkat, lalu **Lanjut ke kamera**. Dekatkan kamera hingga bagian daun yang diperiksa memenuhi bingkai. Arahkan kamera ke permukaan daun, kurangi latar belakang dan gunakan cahaya merata. Mundur sedikit bila kamera sulit fokus. Untuk jagung dengan bercak, sertakan bercak dan permukaan daun di sekelilingnya. Untuk padi, pilih daun, pelepah bawah atau leher malai sesuai gejala.
+3. Kamera dan galeri memakai pratinjau yang sama. Periksa nama tanaman dan pastikan bagian yang diperiksa jelas, tajam dan cukup terang. Tekan **Analisis Foto Jagung** atau **Analisis Foto Padi**, atau gunakan **Ambil ulang foto** maupun **Pilih foto lain**. Bila tampilan daun meragukan, **Tetap Periksa** akan langsung memproses foto yang sama. Panduan foto membantu keterbacaan detail. Hasil tetap merupakan identifikasi awal dan perlu dikonfirmasi di lapangan.
 4. Baca dugaan dan langkah pertama. Buka panduan terkait untuk mencocokkan ciri di lapangan. Jagung menampilkan semua skor. Padi memperlihatkan tiga skor tertinggi dan tombol **Lihat semua 10 skor**.
 5. Gunakan **Riwayat** untuk meninjau pemeriksaan. Di **Panduan**, pilih tanaman dan buka kartu tanpa memotret. Pilihan di sini terpisah dari Beranda. Tombol Kembali menutup detail terlebih dahulu.
 
@@ -114,8 +114,8 @@ KKN-Corn-Disease/
 ├── gradle/                         # Katalog versi dan wrapper
 ├── gradlew, gradlew.bat
 ├── settings.gradle.kts, build.gradle.kts, gradle.properties
-├── model-info/                     # Hash aktif dan arsip evaluasi awal
-│   └── advanced_resume/            # Laporan ekspor jagung yang cocok
+├── model-info/                     # Checksum dan kontrak tensor model aktif
+│   └── corn_4kelas/                # Konfigurasi dan laporan evaluasi jagung
 ├── ml/rice/                        # Dokumentasi dan skrip audit data terpisah
 └── composeApp/
     ├── build.gradle.kts
@@ -146,9 +146,10 @@ KKN-Corn-Disease/
 
 | Tanaman | Indeks | Identifier dalam labels.txt | Kondisi | Kategori |
 |---|---:|---|---|---|
-| Jagung | 0 | `karat_daun` | Karat Daun | Penyakit |
-| Jagung | 1 | `bercak_daun_abu_abu` | Bercak Daun Abu-Abu | Penyakit |
-| Jagung | 2 | `hawar_daun` | Hawar Daun | Penyakit |
+| Jagung | 0 | `Common_Rust` | Karat Daun | Penyakit |
+| Jagung | 1 | `Gray_Leaf_Spot` | Bercak Daun Abu-Abu | Penyakit |
+| Jagung | 2 | `Blight` | Hawar Daun | Penyakit |
+| Jagung | 3 | `Healthy` | Daun Sehat | Sehat |
 | Padi | 0 | `rice_bacterial_leaf_blight` | Hawar Daun Bakteri | Penyakit |
 | Padi | 1 | `rice_brown_spot` | Bercak Cokelat | Penyakit |
 | Padi | 2 | `rice_healthy` | Padi Sehat | Sehat |
@@ -162,9 +163,11 @@ KKN-Corn-Disease/
 
 ### Jagung
 
-MobileNetV3-Small membandingkan **tiga penyakit**. Belum ada kelas jagung sehat. SHA-256 model aktif cocok dengan aset dalam direktori ekspor lokal `corn_results_advanced_resume`. Pada set uji ekspor itu, **156 dari 170** citra benar (20 + 54 + 82 pada diagonal matriks), akurasi **91,76%** dan macro F1 **91,29%**. Angka ini berlaku untuk evaluasi dataset tersebut. Performa di kebun dan kesetaraan hasil runtime Android belum diukur di sini.
+MobileNetV3-Small memakai empat kelas. Aset `corn/corn_disease.tflite` cocok dengan model sumber `corn_4kelas_float32.tflite` dari hasil training `hasil_jagung_4kelas_20270102_042739`. SHA-256 aset adalah `619c50e3fe976dc1ee6c8ff5d88c4df07fdc65d56372c56800d1662d1bc00d41`. [Konfigurasi ekspor](model-info/corn_4kelas/konfigurasi.json) dan laporan disimpan di luar APK.
 
-Bukti tersedia dalam [metrik](model-info/advanced_resume/metrics.csv), [matriks kebingungan](model-info/advanced_resume/confusion_matrix.csv) dan [perbandingan validasi](model-info/advanced_resume/validation_comparison.csv). Berkas CSV langsung di `model-info/` adalah arsip ekspor lama dengan hash `2b04236346a612c0ce8a50e2d0674cf949efe12f9b8bafa3669e4114e09fc981`. Angka 85,88% dari arsip itu tidak berlaku untuk model aktif.
+[Laporan klasifikasi](model-info/corn_4kelas/laporan_klasifikasi.csv) dan [matriks kebingungan](model-info/corn_4kelas/confusion_matrix.csv) mencatat 783 prediksi benar dari **837 gambar uji internal Kaggle**, akurasi **93,55%** dan macro F1 **91,70%**. Hasil internal belum menggantikan pengujian lapangan.
+
+Jika `Healthy` mendapat skor tertinggi dan lolos validasi, hasil menampilkan **Terindikasi Sehat**, nama **Daun Sehat** dan panduan pemantauan rutin. Ini tidak menjamin tanaman sehat. Hasil penyakit menampilkan langkah penanganan. `Blight` berarti Hawar Daun tanpa penentuan spesies patogen.
 
 ### Padi
 
@@ -174,13 +177,13 @@ Model [padi](ml/rice/README.md) mencakup **8 penyakit, 1 hama dan 1 kelas sehat*
 
 | Tanaman | Masukan FLOAT32 | Keluaran FLOAT32 | Aset relatif terhadap androidMain/assets |
 |---|---|---|---|
-| Jagung | `[1,224,224,3]` | `[1,3]` | `corn/corn_disease.tflite` |
+| Jagung | `[1,224,224,3]` | `[1,4]` | `corn/corn_disease.tflite` |
 | Padi | `[1,224,224,3]` | `[1,10]` | `rice/model.tflite` |
 
 1. `AndroidImageReader` membaca ukuran, melakukan subsampling untuk membatasi sisi panjang sekitar 1600 piksel dan menerapkan orientasi EXIF pada `Dispatchers.IO`.
 2. Pemeriksa kualitas memakai gambar kecil terpisah. Foto untuk inferensi tetap menggunakan jalur yang sama.
 3. Classifier menggunakan `corn` hanya untuk Jagung dan `rice` hanya untuk Padi. Keduanya tidak dijalankan bersama untuk menebak tanaman. Classifier memuat aset melalui pemetaan memori dan mencocokkan urutan label serta bentuk dan tipe tensor. Interpreter dipakai kembali selama model aktif sama, lalu ditutup saat berganti model atau ViewModel dilepas.
-4. Resize bilinear dengan pusat setengah piksel meregangkan gambar ke 224 × 224. Kanal **RGB float32 0–255** ditulis berurutan. Normalisasi sudah internal. Jangan membagi 255 atau menerapkan softmax kedua.
+4. Resize bilinear dengan pusat setengah piksel meregangkan gambar ke 224 × 224. Urutan tensor NHWC. Kanal **RGB float32 0–255** ditulis berurutan. Normalisasi sudah internal. Jangan membagi 255 atau menerapkan softmax kedua.
 5. Inferensi berjalan pada `Dispatchers.Default`. Keluaran softmax asli tetap dalam urutan aset. Hanya daftar untuk tampilan yang diurutkan. Jumlah, label, angka tak hingga, NaN, rentang dan jumlah probabilitas diperiksa.
 
 [SHA-256 kedua aset aktif](model-info/SHA256.txt) juga diuji dari modul Android.
@@ -236,14 +239,14 @@ Daun menguning, kering, bercak cokelat atau sedikit hijau tetap dapat diperiksa.
 - `margin = top1 - top2`. Nilai kecil menandakan dua kelas bersaing ketat.
 - `H = -Σ pᵢ ln(pᵢ)` dengan kontribusi nol saat `pᵢ = 0`. Entropi ternormalisasi `H / ln(K)` memakai jumlah kelas aktual. Nilai mendekati 1 menandakan distribusi merata.
 
-| PredictionValidationConfig | Jagung, K = 3 | Padi, K = 10 |
+| PredictionValidationConfig | Jagung, K = 4 | Padi, K = 10 |
 |---|---:|---:|
 | `minimumConfidence` | 0,70 | 0,70 |
 | `highConfidence` | 0,85 | 0,85 |
 | `minimumMargin` | 0,15 | 0,15 |
 | `maximumNormalizedEntropy` | 0,75 | 0,75 |
 
-**Hubungan antarambang.** Pada distribusi berjumlah 1 dengan skor tertinggi minimal 0,70, skor kedua maksimal 0,30 sehingga margin minimal 0,40. Entropi terbesar pada batas ini terjadi ketika sisa 0,30 terbagi merata, sekitar 0,7453 untuk tiga kelas dan 0,5517 untuk sepuluh kelas. Dengan konfigurasi awal, margin dan entropi tidak menyaring hasil tambahan di atas ambang 0,70. Keduanya tetap dihitung, dicatat dan diuji terpisah agar dapat dikalibrasi. Tidak ada jaminan deteksi objek di luar distribusi data (*out-of-distribution* atau OOD).
+**Hubungan antarambang.** Pada distribusi berjumlah 1 dengan skor tertinggi minimal 0,70, skor kedua maksimal 0,30 sehingga margin minimal 0,40. Entropi terbesar pada batas ini terjadi ketika sisa 0,30 terbagi merata, sekitar 0,6784 untuk empat kelas dan 0,5517 untuk sepuluh kelas. Dengan konfigurasi awal, margin dan entropi tidak menyaring hasil tambahan di atas ambang 0,70. Keduanya tetap dihitung, dicatat dan diuji terpisah agar dapat dikalibrasi. Tidak ada jaminan deteksi objek di luar distribusi data (*out-of-distribution* atau OOD).
 
 ### Keputusan dan riwayat
 
@@ -256,7 +259,7 @@ Daun menguning, kering, bercak cokelat atau sedikit hijau tetap dapat diperiksa.
 | `ACCEPTED_WITH_WARNING` | Semua syarat minimum lolos dan skor tertinggi di bawah batas tinggi, atau pengguna mengonfirmasi peringatan visual | Indikasi perlu konfirmasi. Status dan peringatan kesesuaian ikut disimpan |
 | `ACCEPTED` | Semua syarat lolos, skor mencapai batas tinggi dan tidak ada peringatan visual | Indikasi awal, langkah pertama dan riwayat |
 
-Konfirmasi **Tetap Periksa** tidak mengabaikan validasi skor. Foto dengan hasil meragukan tidak menjadi diagnosis meskipun pengguna sudah mengonfirmasi objek. Skor tinggi tidak menjamin diagnosis benar. Daun jagung sehat dapat mendapat dugaan penyakit karena model jagung belum memiliki kelas sehat.
+Konfirmasi **Tetap Periksa** tidak mengabaikan validasi skor. Foto dengan hasil meragukan tidak menjadi diagnosis meskipun pengguna sudah mengonfirmasi objek. Skor tinggi tidak menjamin diagnosis benar. Model memilih di antara kelas yang tersedia. Objek selain daun jagung dapat memperoleh skor tinggi. Kondisi di luar kelas model juga dapat salah diklasifikasikan.
 
 ### Kalibrasi dan Logcat
 
@@ -264,7 +267,7 @@ Konfirmasi **Tetap Periksa** tidak mengabaikan validasi skor. Foto dengan hasil 
 2. Jalankan varian **debug** di Android Studio, buka Logcat dan gunakan filter berikut.
 
    ```text
-   package:id.kkn.corndisease (tag:ImageQuality | tag:LeafValidation | tag:PredictionValidation)
+   package:id.kkn.corndisease (tag:ImageQuality | tag:LeafValidation | tag:PredictionValidation | tag:CornInference)
    ```
 
 3. Bandingkan ukuran sumber dan analisis, rata-rata, simpangan baku, ketajaman, proporsi gelap/terang, proporsi HSV, kepadatan dan arah tepi, dua skor tertinggi, margin, entropi, keputusan dan alasan. Durasi dalam milidetik mencakup `decodeMs`, `qualityMs` (termasuk ekstraksi), `appearanceMs`, `inferenceMs` (termasuk pemuatan awal bila perlu) dan `postprocessMs`. Tidak semua tahap berjalan jika foto ditolak.
@@ -272,17 +275,19 @@ Konfirmasi **Tetap Periksa** tidak mengabaikan validasi skor. Foto dengan hasil 
 
 Log validasi dibatasi dengan `ApplicationInfo.FLAG_DEBUGGABLE`. Varian rilis proyek tidak mengaktifkan flag tersebut. Log tidak menyertakan foto, isi buffer, URI, GPS atau lokasi file. Tidak ada pengiriman data ke server.
 
+Tag `CornInference` mencatat nama aset jagung dan kontrak tensor saat model dimuat. Setelah keluaran valid, tag ini mencatat rentang aktual masukan, empat skor sesuai urutan model, serta indeks dan label dengan skor tertinggi. Status penerimaan hasil tercatat di `PredictionValidation`.
+
 ## Informasi dan perawatan tanaman
 
 [Katalog lokal](composeApp/src/commonMain/kotlin/id/kkn/corndisease/shared/DiseaseInformation.kt) dipakai bersama oleh hasil, riwayat dan panduan. Setiap entri memuat bagian yang diperiksa, penjelasan, ciri, pemeriksaan lapangan, langkah awal, perawatan, pencegahan, kapan perlu penyuluh dan rujukan. Nama ilmiah yang dicantumkan merujuk penyebab dalam literatur. Label hawar jagung bersifat umum.
 
-Untuk **Padi Sehat**, tampilan hanya menyampaikan bagian pada foto tampak sehat dan memberi panduan perawatan. Satu foto tidak mewakili seluruh tanaman atau sawah. Menguning, layu dan mengering juga dapat berasal dari kekurangan air atau gangguan hara. **Kekeringan belum termasuk kelas prediksi.**
+Untuk **Daun Sehat** dan **Padi Sehat**, tampilan hanya menyampaikan bagian pada foto tampak sehat dan memberi panduan perawatan. Satu foto tidak mewakili seluruh tanaman atau sawah. Menguning, layu dan mengering juga dapat berasal dari kekurangan air atau gangguan hara. **Kekeringan belum termasuk kelas prediksi.**
 
 ## Penyimpanan, privasi dan penggunaan offline
 
 - Model, label dan informasi perawatan ada di perangkat. Aplikasi tidak memerlukan izin internet. Gunakan foto yang tersedia secara lokal saat tanpa jaringan. Membuka situs referensi melalui browser terpisah memerlukan koneksi.
 - Kamera sistem menulis file sementara di cache melalui FileProvider. File dihapus setelah dibaca atau dibatalkan. Pemilih foto memberi akses ke gambar pilihan. Riwayat tidak menyalin foto asli.
-- `LocalHistoryRepository` menyimpan JSON di SharedPreferences `corn_history`, kunci `records`. Maksimal **100 hasil terbaru gabungan**. Nama enum lama dipertahankan dan rekaman tanpa tanaman dibaca sebagai jagung. Rekaman baru menyimpan `validationStatus` dan indikator `appearanceWarning` jika diperlukan. Rincian memakai tanaman dan keputusan yang tersimpan. Untuk rekaman lama tanpa status, aturan sekarang diterapkan pada skor asli. Rekaman dengan skor tidak lengkap tetap dapat dibuka tanpa menyatakan diagnosis.
+- `LocalHistoryRepository` menyimpan JSON di SharedPreferences `corn_history`, kunci `records`. Maksimal **100 hasil terbaru gabungan**. Skor menyimpan nama enum, bukan indeks. Hanya pembaca riwayat yang menerima urutan lama `RUST`, `GRAY_LEAF_SPOT`, `BLIGHT` tanpa menambahkan skor sehat. Nilai `classId` lama tidak dipakai untuk memetakan ulang hasil. Nama enum lama dipertahankan dan rekaman tanpa tanaman dibaca sebagai jagung. Rekaman baru menyimpan `validationStatus` dan indikator `appearanceWarning` jika diperlukan. Rincian memakai tanaman dan keputusan yang tersimpan. Untuk rekaman lama tanpa status, aturan sekarang diterapkan pada skor asli. Rekaman dengan skor tidak lengkap tetap dapat dibuka tanpa menyatakan diagnosis.
 - Hapus semua memerlukan konfirmasi dan berlaku untuk **kedua tanaman** walaupun filter aktif. Foto pratinjau berada di memori dan dapat hilang bila proses Android dihentikan.
 
 ## Instalasi dan menjalankan aplikasi
@@ -312,9 +317,11 @@ Jika semua dependensi sudah tersedia di cache, Gradle juga dapat dijalankan deng
 
 ## Verifikasi dan batas pengujian
 
-Pada 1 Januari 2027, **60 dari 60 unit test lulus** pada masing-masing varian debug dan release, APK debug berhasil dibangun dengan LiteRT asli dan lint mencatat 0 error serta 38 peringatan. Aset di APK identik dengan aset sumber. Pengujian piksel memakai pola sintetis. Tes navigasi memeriksa transisi state dan serialisasi. Tidak ada perangkat aktif di ADB saat pemeriksaan. Kamera, galeri, inferensi Android, rotasi, keterbacaan dan mode pesawat belum diuji langsung pada sesi ini. Lihat [rincian dan skenario uji perangkat](BUILD_VERIFICATION.md).
+Tes JVM mencakup urutan label, buffer RGB sintetis, interpolasi bilinear (toleransi absolut 0,0001 pada sampel uji), skor sehat, riwayat dan navigasi. Kesetaraan Android dengan Colab pada foto yang sama belum diuji. Lihat [catatan verifikasi](BUILD_VERIFICATION.md).
 
 ### Checklist manual
+
+Jika memiliki `Contoh_Daun_Jagung_Sehat.jpg` (salinan persis `data/Healthy/Corn_Health (100).jpg`), buka melalui **Jagung → Pilih dari galeri → Analisis Foto Jagung**. Bandingkan keempat skor dari `CornInference` dengan baris yang sesuai di `prediksi_test.csv` hasil training. Referensi Colab untuk kelas Healthy adalah `0.99992454`. Decoder dan resize dapat menyebabkan selisih. Foto ini berasal dari data uji internal, sehingga gunakan foto lapangan terpisah untuk menguji penggunaan sehari-hari.
 
 - [ ] Uji daun jagung dan padi yang hijau, sakit, kuning, kering dan bercak.
 - [ ] Uji objek lain seperti tangan, sandal, botol hijau, rumput, daun tanaman lain dan kendaraan. Catat setiap hasil aktual tanpa mengasumsikan semuanya ditolak.
@@ -358,14 +365,14 @@ flowchart TD
 ### Pengembangan berikutnya
 
 - Evaluasi lapangan dan kalibrasi ambang per tanaman, kamera dan kondisi cahaya.
-- Kelas jagung sehat dan tambahan jenis tanaman.
+- Tambahan jenis tanaman.
 - Optimasi ukuran model, penggunaan memori dan latensi berdasarkan pengukuran perangkat.
 - Host dan integrasi iOS.
 
 ## Atribusi dan referensi
 
-- Jagung memakai [Corn Diseases v2 (No tile), Corn Disease 7](https://universe.roboflow.com/corn-disease-7/corn-diseases-oxojk/dataset/2). [Catatan sumber ekspor](model-info/advanced_resume/SOURCE.txt) mendokumentasikan pemilihan anotasi, pelabelan gambar utuh, resize, pembagian kelompok, fine-tuning dan pemilihan model.
-- Padi memakai [A Rice Leaf Disease Image Dataset for Multi-Class Disease Classification, Hasan, Hossain dan Biswas](https://data.mendeley.com/datasets/n8jpkpfz5p/1), DOI `10.17632/n8jpkpfz5p.1`. Metadata menyebut pengubahan ukuran dan pengelompokan gambar untuk pelatihan. Kedua dataset dicantumkan dengan lisensi [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- Jagung memakai [Corn or Maize Leaf Disease Dataset versi 1 di Kaggle](https://www.kaggle.com/datasets/smaranjitghose/corn-or-maize-leaf-disease-dataset/versions/1).
+- Padi memakai [A Rice Leaf Disease Image Dataset for Multi-Class Disease Classification, Hasan, Hossain dan Biswas](https://data.mendeley.com/datasets/n8jpkpfz5p/1), DOI `10.17632/n8jpkpfz5p.1`. Metadata menyebut pengubahan ukuran dan pengelompokan gambar untuk pelatihan. Dataset padi dicantumkan dengan lisensi [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 - University of Minnesota Extension membahas [karat jagung](https://extension.umn.edu/agriculture/crop-production/corn/common-rust-on-corn), [bercak abu-abu](https://extension.umn.edu/agriculture/crop-production/corn/gray-leaf-spot-on-corn) dan [contoh hawar jagung](https://extension.umn.edu/agriculture/crop-production/corn/northern-corn-leaf-blight).
 - Kementerian Pertanian RI menyediakan [Teknologi Budidaya Padi](https://repository.pertanian.go.id/server/api/core/bitstreams/2d1ac370-b093-46c9-9858-776f53b2aaa6/content), [panduan pengendalian tungro](https://repository.pertanian.go.id/server/api/core/bitstreams/514a307d-582e-438b-9a83-43efd196c627/content#page=53) dan [materi blas](https://repository.pertanian.go.id/server/api/core/bitstreams/9f03adf4-585e-4d92-9430-e324e9fb5782/content#page=88).
 - Lembar informasi IRRI dan mitra di Rice Knowledge Bank Odisha membahas [hawar bakteri](https://rkb-odisha.in/wp-content/uploads/2024/09/bacterial-blight-english.pdf), [bercak cokelat](https://rkb-odisha.in/wp-content/uploads/2024/09/brown-spot-english.pdf), [blas daun dan leher](https://rkb-odisha.in/wp-content/uploads/2024/09/blast-english.pdf), [lepuh daun](https://rkb-odisha.in/wp-content/uploads/2024/09/leaf-scald-english.pdf), [bercak sempit](https://rkb-odisha.in/wp-content/uploads/2024/09/narrow-brown-spot-english.pdf), [hawar pelepah](https://rkb-odisha.in/wp-content/uploads/2024/09/sheath-blight-english.pdf) dan [tungro](https://rkb-odisha.in/wp-content/uploads/2024/09/tungro-english.pdf).
