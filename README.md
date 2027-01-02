@@ -1,6 +1,12 @@
-# JagungSehat — Pemeriksaan jagung dan padi
+![Logo TaniSehat](docs/logo.svg)
 
-JagungSehat adalah aplikasi Android untuk membantu petani mencocokkan gejala pada tanaman dengan **14 kondisi jagung dan padi**. Pengguna memilih tanaman dan memotret bagian yang ingin diperiksa. Analisis, panduan dan riwayat tersedia **offline** tanpa akun, server atau API eksternal.
+# TaniSehat
+
+**Kenali tanaman, jaga kesehatan**
+
+Pemeriksaan kesehatan tanaman berbasis AI.
+
+TaniSehat adalah aplikasi Android untuk membantu petani mencocokkan gejala pada tanaman dengan **14 kondisi jagung dan padi**. Pengguna memilih tanaman dan memotret bagian yang ingin diperiksa. Analisis, panduan dan riwayat tersedia **offline** tanpa akun, server atau API eksternal.
 
 ## Latar belakang dan tujuan
 
@@ -20,7 +26,7 @@ Aplikasi ini dikembangkan untuk program kerja KKN di **Desa Sidomukti, Kecamatan
 | Inferensi | Dua model LiteRT terbundel. Padi berstatus eksperimental menurut metadata |
 | Hasil | Jenis tanaman, kategori, bagian tanaman, langkah pertama dan skor. Hasil meragukan diarahkan ke foto ulang |
 | Riwayat | Hanya hasil diterima, termasuk peringatan tersimpan. Filter Semua, Jagung dan Padi, rincian serta konfirmasi hapus semua |
-| Panduan | 4 kartu jagung, 10 kartu padi, pencarian nama pada padi dan detail offline |
+| Panduan | 4 kartu jagung, 10 kartu padi, pencarian nama untuk kedua tanaman dan detail offline |
 | iOS | Target framework opsional. Aplikasi dan integrasi perangkat belum tersedia |
 
 Status implementasi dibedakan dari hasil uji perangkat di [catatan verifikasi](BUILD_VERIFICATION.md).
@@ -28,8 +34,8 @@ Status implementasi dibedakan dari hasil uji perangkat di [catatan verifikasi](B
 ## Panduan pemakaian
 
 1. Pilih tanaman di **Beranda**. Mengganti tanaman membersihkan foto dan hasil yang sedang dibuka. Pemilih dikunci saat pemrosesan.
-2. Tekan **Buka kamera** untuk melihat panduan singkat, lalu **Lanjut ke kamera**. Dekatkan kamera hingga bagian daun yang diperiksa memenuhi bingkai. Arahkan kamera ke permukaan daun, kurangi latar belakang dan gunakan cahaya merata. Mundur sedikit bila kamera sulit fokus. Untuk jagung dengan bercak, sertakan bercak dan permukaan daun di sekelilingnya. Untuk padi, pilih daun, pelepah bawah atau leher malai sesuai gejala.
-3. Kamera dan galeri memakai pratinjau yang sama. Periksa nama tanaman dan pastikan bagian yang diperiksa jelas, tajam dan cukup terang. Tekan **Analisis Foto Jagung** atau **Analisis Foto Padi**, atau gunakan **Ambil ulang foto** maupun **Pilih foto lain**. Bila tampilan daun meragukan, **Tetap Periksa** akan langsung memproses foto yang sama. Panduan foto membantu keterbacaan detail. Hasil tetap merupakan identifikasi awal dan perlu dikonfirmasi di lapangan.
+2. Tekan **Ambil foto** untuk melihat panduan singkat, lalu **Lanjut ke kamera**. Dekatkan kamera hingga bagian daun yang diperiksa memenuhi bingkai. Arahkan kamera ke permukaan daun, kurangi latar belakang dan gunakan cahaya merata. Mundur sedikit bila kamera sulit fokus. Untuk jagung dengan bercak, sertakan bercak dan permukaan daun di sekelilingnya. Untuk padi, pilih daun, pelepah bawah atau leher malai sesuai gejala.
+3. Kamera dan galeri memakai pratinjau yang sama. Periksa nama tanaman dan pastikan bagian yang diperiksa jelas, tajam dan cukup terang. Tekan **Periksa sekarang**, atau gunakan **Ambil ulang foto** maupun **Pilih foto lain**. Bila tampilan daun meragukan, **Tetap Periksa** akan langsung memproses foto yang sama. Panduan foto membantu keterbacaan detail. Hasil tetap merupakan identifikasi awal dan perlu dikonfirmasi di lapangan.
 4. Baca dugaan dan langkah pertama. Buka panduan terkait untuk mencocokkan ciri di lapangan. Jagung menampilkan semua skor. Padi memperlihatkan tiga skor tertinggi dan tombol **Lihat semua 10 skor**.
 5. Gunakan **Riwayat** untuk meninjau pemeriksaan. Di **Panduan**, pilih tanaman dan buka kartu tanpa memotret. Pilihan di sini terpisah dari Beranda. Tombol Kembali menutup detail terlebih dahulu.
 
@@ -57,7 +63,7 @@ flowchart TD
     R --> B
 ```
 
-Kamera sistem dan galeri mengirimkan foto ke `CornViewModel.receivePhoto`. Tidak ada pemeriksaan tiap frame. Membuka hasil lama dan panduan tidak menjalankan inferensi. Tidak ada model validasi objek tambahan pada Fase 1.
+Kamera sistem dan galeri mengirimkan foto ke `PlantViewModel.receivePhoto`. Tidak ada pemeriksaan tiap frame. Membuka hasil lama dan panduan tidak menjalankan inferensi. Tidak ada model validasi objek tambahan pada Fase 1.
 
 ## Teknologi dan arsitektur
 
@@ -89,13 +95,13 @@ flowchart LR
         Engine --> Policy
     end
     subgraph Android [androidMain]
-        Host[MainActivity] --> VM[CornViewModel]
+        Host[MainActivity] --> VM[PlantViewModel]
         Host --> UI
         VM --> Read[AndroidImageReader]
         Read --> Check[ImageQualityAnalyzer]
         Check --> Engine
         VM --> Engine
-        Engine -->|Tanaman pilihan| Lite[LiteRtCornClassifier]
+        Engine -->|Tanaman pilihan| Lite[LiteRtPlantClassifier]
         Lite --> Models[Aset jagung atau padi]
         Lite -->|Skor asli| Engine
         Engine -->|Hasil diterima melalui ViewModel| Store[LocalHistoryRepository]
@@ -108,7 +114,7 @@ flowchart LR
 ### Struktur folder
 
 ```text
-KKN-Corn-Disease/
+KKN-Plant-Disease/
 ├── README.md
 ├── BUILD_VERIFICATION.md
 ├── gradle/                         # Katalog versi dan wrapper
@@ -120,13 +126,15 @@ KKN-Corn-Disease/
 └── composeApp/
     ├── build.gradle.kts
     └── src/
-        ├── commonMain/kotlin/id/kkn/corndisease/shared/
-        │   ├── CornApp.kt
+        ├── commonMain/composeResources/drawable/  # Logo dan ilustrasi offline
+        ├── commonMain/kotlin/id/kkn/tanisehat/shared/
+        │   ├── TaniSehatApp.kt
         │   ├── ScanUiState.kt, NavigationState.kt
         │   ├── Prediction.kt, DiseaseInformation.kt
         │   ├── ImageQuality.kt, LeafValidator.kt
         │   ├── ValidationConfig.kt, PredictionValidator.kt
-        │   └── ValidationDecisionEngine.kt, ValidationDialog.kt
+        │   ├── ValidationDecisionEngine.kt, PlantGuidance.kt
+        │   └── ui/                 # theme, components, illustrations, screens
         ├── commonTest/             # Prediksi, katalog, navigasi dan piksel
         ├── androidUnitTest/        # Kontrak aset dan simulasi alur validasi
         └── androidMain/
@@ -134,10 +142,10 @@ KKN-Corn-Disease/
             ├── assets/
             │   ├── corn/           # corn_disease.tflite, labels.txt
             │   └── rice/           # model.tflite, labels.txt, metadata.json
-            └── kotlin/id/kkn/corndisease/
-                ├── MainActivity.kt, CornViewModel.kt
+            └── kotlin/id/kkn/tanisehat/
+                ├── MainActivity.kt, PlantViewModel.kt
                 ├── AndroidImageReader.kt, ImageQualityAnalyzer.kt
-                └── LiteRtCornClassifier.kt, LocalHistoryRepository.kt
+                └── LiteRtPlantClassifier.kt, LocalHistoryRepository.kt
 ```
 
 `commonMain` memuat UI, state navigasi, kontrak penyimpanan dan logika yang bisa diuji tanpa Android. `androidMain` menangani Activity Result, FileProvider, Bitmap, penyimpanan dan interpreter. Di macOS, opsi `-PenableIos=true` mengaktifkan target framework iOS. Host, input foto, penyimpanan dan runtime iOS masih perlu dikembangkan.
@@ -190,7 +198,7 @@ Model [padi](ml/rice/README.md) mencakup **8 penyakit, 1 hama dan 1 kelas sehat*
 
 ## Validasi Fase 1
 
-Konfigurasi terpusat di [ValidationConfig.kt](composeApp/src/commonMain/kotlin/id/kkn/corndisease/shared/ValidationConfig.kt). Semua nilai di bawah adalah **parameter awal eksperimen**. Sesuaikan setelah menguji foto lapangan pada ponsel sasaran.
+Konfigurasi terpusat di [ValidationConfig.kt](composeApp/src/commonMain/kotlin/id/kkn/tanisehat/shared/ValidationConfig.kt). Semua nilai di bawah adalah **parameter awal eksperimen**. Sesuaikan setelah menguji foto lapangan pada ponsel sasaran.
 
 ### Kualitas foto
 
@@ -211,7 +219,7 @@ Batas resolusi mengikuti ukuran masukan model saat ini. Kombinasi rata-rata dan 
 
 ### Tampilan daun secara heuristik
 
-[HeuristicLeafValidator](composeApp/src/commonMain/kotlin/id/kkn/corndisease/shared/LeafValidator.kt) memeriksa HSV seluruh thumbnail, area tengah dan tekstur. Ia dapat mengembalikan `Plausible`, `Uncertain` atau `ValidationFailed`. Hanya `Uncertain` yang menawarkan **Tetap Periksa**. Peringatan ini bersifat anjuran. Warna saja tidak dapat menolak foto yang kualitasnya baik.
+[HeuristicLeafValidator](composeApp/src/commonMain/kotlin/id/kkn/tanisehat/shared/LeafValidator.kt) memeriksa HSV seluruh thumbnail, area tengah dan tekstur. Ia dapat mengembalikan `Plausible`, `Uncertain` atau `ValidationFailed`. Hanya `Uncertain` yang menawarkan **Tetap Periksa**. Peringatan ini bersifat anjuran. Warna saja tidak dapat menolak foto yang kualitasnya baik.
 
 | Parameter LeafAppearanceConfig | Nilai awal |
 |---|---|
@@ -233,7 +241,7 @@ Daun menguning, kering, bercak cokelat atau sedikit hijau tetap dapat diperiksa.
 
 ### Skor, margin dan entropi
 
-[PredictionValidator](composeApp/src/commonMain/kotlin/id/kkn/corndisease/shared/PredictionValidator.kt) memakai seluruh keluaran satu inferensi. Kedua FlatBuffer memakai operator softmax (kode 25) pada keluaran FLOAT32. Label dan jumlah kelas harus cocok, semua nilai harus terhingga pada rentang 0–1 dan selisih jumlah dari 1 tidak boleh melebihi `1e-5`. Keluaran rusak tidak dinormalisasi ulang.
+[PredictionValidator](composeApp/src/commonMain/kotlin/id/kkn/tanisehat/shared/PredictionValidator.kt) memakai seluruh keluaran satu inferensi. Kedua FlatBuffer memakai operator softmax (kode 25) pada keluaran FLOAT32. Label dan jumlah kelas harus cocok, semua nilai harus terhingga pada rentang 0–1 dan selisih jumlah dari 1 tidak boleh melebihi `1e-5`. Keluaran rusak tidak dinormalisasi ulang.
 
 - `top1` dan `top2` adalah dua probabilitas tertinggi. Skor bersifat relatif terhadap kelas yang tersedia.
 - `margin = top1 - top2`. Nilai kecil menandakan dua kelas bersaing ketat.
@@ -250,7 +258,7 @@ Daun menguning, kering, bercak cokelat atau sedikit hijau tetap dapat diperiksa.
 
 ### Keputusan dan riwayat
 
-[ValidationDecisionEngine](composeApp/src/commonMain/kotlin/id/kkn/corndisease/shared/ValidationDecisionEngine.kt) memeriksa kelayakan foto sebelum meneruskan permintaan ke classifier. Pilihan tanaman harus tetap sama. Peringatan yang ditutup tanpa persetujuan tidak menjalankan inferensi.
+[ValidationDecisionEngine](composeApp/src/commonMain/kotlin/id/kkn/tanisehat/shared/ValidationDecisionEngine.kt) memeriksa kelayakan foto sebelum meneruskan permintaan ke classifier. Pilihan tanaman harus tetap sama. Peringatan yang ditutup tanpa persetujuan tidak menjalankan inferensi.
 
 | Status | Aturan | Tampilan dan penyimpanan |
 |---|---|---|
@@ -267,7 +275,7 @@ Konfirmasi **Tetap Periksa** tidak mengabaikan validasi skor. Foto dengan hasil 
 2. Jalankan varian **debug** di Android Studio, buka Logcat dan gunakan filter berikut.
 
    ```text
-   package:id.kkn.corndisease (tag:ImageQuality | tag:LeafValidation | tag:PredictionValidation | tag:CornInference)
+   package:id.kkn.corndisease (tag:ImageQuality | tag:LeafValidation | tag:PredictionValidation | tag:PlantInference)
    ```
 
 3. Bandingkan ukuran sumber dan analisis, rata-rata, simpangan baku, ketajaman, proporsi gelap/terang, proporsi HSV, kepadatan dan arah tepi, dua skor tertinggi, margin, entropi, keputusan dan alasan. Durasi dalam milidetik mencakup `decodeMs`, `qualityMs` (termasuk ekstraksi), `appearanceMs`, `inferenceMs` (termasuk pemuatan awal bila perlu) dan `postprocessMs`. Tidak semua tahap berjalan jika foto ditolak.
@@ -275,11 +283,11 @@ Konfirmasi **Tetap Periksa** tidak mengabaikan validasi skor. Foto dengan hasil 
 
 Log validasi dibatasi dengan `ApplicationInfo.FLAG_DEBUGGABLE`. Varian rilis proyek tidak mengaktifkan flag tersebut. Log tidak menyertakan foto, isi buffer, URI, GPS atau lokasi file. Tidak ada pengiriman data ke server.
 
-Tag `CornInference` mencatat nama aset jagung dan kontrak tensor saat model dimuat. Setelah keluaran valid, tag ini mencatat rentang aktual masukan, empat skor sesuai urutan model, serta indeks dan label dengan skor tertinggi. Status penerimaan hasil tercatat di `PredictionValidation`.
+Tag `PlantInference` mencatat nama aset jagung dan kontrak tensor saat model dimuat. Setelah keluaran valid, tag ini mencatat rentang aktual masukan, empat skor sesuai urutan model, serta indeks dan label dengan skor tertinggi. Status penerimaan hasil tercatat di `PredictionValidation`.
 
 ## Informasi dan perawatan tanaman
 
-[Katalog lokal](composeApp/src/commonMain/kotlin/id/kkn/corndisease/shared/DiseaseInformation.kt) dipakai bersama oleh hasil, riwayat dan panduan. Setiap entri memuat bagian yang diperiksa, penjelasan, ciri, pemeriksaan lapangan, langkah awal, perawatan, pencegahan, kapan perlu penyuluh dan rujukan. Nama ilmiah yang dicantumkan merujuk penyebab dalam literatur. Label hawar jagung bersifat umum.
+[Katalog lokal](composeApp/src/commonMain/kotlin/id/kkn/tanisehat/shared/DiseaseInformation.kt) dipakai bersama oleh hasil, riwayat dan panduan. Setiap entri memuat bagian yang diperiksa, penjelasan, ciri, pemeriksaan lapangan, langkah awal, perawatan, pencegahan, kapan perlu penyuluh dan rujukan. Nama ilmiah yang dicantumkan merujuk penyebab dalam literatur. Label hawar jagung bersifat umum.
 
 Untuk **Daun Sehat** dan **Padi Sehat**, tampilan hanya menyampaikan bagian pada foto tampak sehat dan memberi panduan perawatan. Satu foto tidak mewakili seluruh tanaman atau sawah. Menguning, layu dan mengering juga dapat berasal dari kekurangan air atau gangguan hara. **Kekeringan belum termasuk kelas prediksi.**
 
@@ -289,6 +297,15 @@ Untuk **Daun Sehat** dan **Padi Sehat**, tampilan hanya menyampaikan bagian pada
 - Kamera sistem menulis file sementara di cache melalui FileProvider. File dihapus setelah dibaca atau dibatalkan. Pemilih foto memberi akses ke gambar pilihan. Riwayat tidak menyalin foto asli.
 - `LocalHistoryRepository` menyimpan JSON di SharedPreferences `corn_history`, kunci `records`. Maksimal **100 hasil terbaru gabungan**. Skor menyimpan nama enum, bukan indeks. Hanya pembaca riwayat yang menerima urutan lama `RUST`, `GRAY_LEAF_SPOT`, `BLIGHT` tanpa menambahkan skor sehat. Nilai `classId` lama tidak dipakai untuk memetakan ulang hasil. Nama enum lama dipertahankan dan rekaman tanpa tanaman dibaca sebagai jagung. Rekaman baru menyimpan `validationStatus` dan indikator `appearanceWarning` jika diperlukan. Rincian memakai tanaman dan keputusan yang tersimpan. Untuk rekaman lama tanpa status, aturan sekarang diterapkan pada skor asli. Rekaman dengan skor tidak lengkap tetap dapat dibuka tanpa menyatakan diagnosis.
 - Hapus semua memerlukan konfirmasi dan berlaku untuk **kedua tanaman** walaupun filter aktif. Foto pratinjau berada di memori dan dapat hilang bila proses Android dihentikan.
+
+Namespace Kotlin dan Android adalah `id.kkn.tanisehat`. Android tetap memakai `applicationId` lama `id.kkn.corndisease` agar pembaruan dengan kunci penandatanganan yang sama dan versionCode yang sesuai dapat mengakses data lama. Penyimpanan tetap memakai berkas dan kunci asli. Tidak ada penyalinan atau migrasi yang berisiko menggandakan hasil. Jangan mencopot aplikasi sebelum memperbarui.
+
+## Menambah tanaman
+
+1. Tambahkan entri `PlantType`, kelas `Disease` sesuai urutan label, serta informasi dan sumber dalam `DiseaseInformation.kt`. Pertahankan nama enum yang tersimpan.
+2. Letakkan model dan kontrak terverifikasi dalam subfolder baru di `androidMain/assets`. Daftarkan pemilihan model, input dan output di `LiteRtPlantClassifier`. Pisahkan praproses bila kontraknya berbeda.
+3. Tentukan aturan validasi berdasarkan evaluasi tanaman baru. Tambahkan ilustrasi, petunjuk, cakupan, status eksperimen dan tampilan skor. Pilihan tanaman mengikuti `PlantType.entries`.
+4. Uji hash, label, tensor, skor referensi, peringatan, kompatibilitas riwayat, filter dan navigasi sebelum distribusi.
 
 ## Instalasi dan menjalankan aplikasi
 
@@ -317,11 +334,13 @@ Jika semua dependensi sudah tersedia di cache, Gradle juga dapat dijalankan deng
 
 ## Verifikasi dan batas pengujian
 
+Lihat [audit dan daftar perubahan TaniSehat](docs/PERUBAHAN.md) serta [hasil build terbaru](BUILD_VERIFICATION.md).
+
 Tes JVM mencakup urutan label, buffer RGB sintetis, interpolasi bilinear (toleransi absolut 0,0001 pada sampel uji), skor sehat, riwayat dan navigasi. Kesetaraan Android dengan Colab pada foto yang sama belum diuji. Lihat [catatan verifikasi](BUILD_VERIFICATION.md).
 
 ### Checklist manual
 
-Jika memiliki `Contoh_Daun_Jagung_Sehat.jpg` (salinan persis `data/Healthy/Corn_Health (100).jpg`), buka melalui **Jagung → Pilih dari galeri → Analisis Foto Jagung**. Bandingkan keempat skor dari `CornInference` dengan baris yang sesuai di `prediksi_test.csv` hasil training. Referensi Colab untuk kelas Healthy adalah `0.99992454`. Decoder dan resize dapat menyebabkan selisih. Foto ini berasal dari data uji internal, sehingga gunakan foto lapangan terpisah untuk menguji penggunaan sehari-hari.
+Jika memiliki `Contoh_Daun_Jagung_Sehat.jpg` (salinan persis `data/Healthy/Corn_Health (100).jpg`), buka melalui **Jagung → Pilih dari galeri → Periksa sekarang**. Bandingkan keempat skor dari `PlantInference` dengan baris yang sesuai di `prediksi_test.csv` hasil training. Referensi Colab untuk kelas Healthy adalah `0.99992454`. Decoder dan resize dapat menyebabkan selisih. Foto ini berasal dari data uji internal, sehingga gunakan foto lapangan terpisah untuk menguji penggunaan sehari-hari.
 
 - [ ] Uji daun jagung dan padi yang hijau, sakit, kuning, kering dan bercak.
 - [ ] Uji objek lain seperti tangan, sandal, botol hijau, rumput, daun tanaman lain dan kendaraan. Catat setiap hasil aktual tanpa mengasumsikan semuanya ditolak.

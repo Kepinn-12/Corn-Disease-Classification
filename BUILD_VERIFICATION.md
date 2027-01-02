@@ -1,6 +1,29 @@
-# Verifikasi JagungSehat untuk Android
+# Verifikasi TaniSehat untuk Android
 
-## Hasil Fase 1
+## TaniSehat · 2 Januari 2027
+
+Verifikasi PowerShell dengan Gradle Wrapper, JDK 17, cache dependensi lokal dan repositori lokal melalui init script di .gradle. Opsi `--offline` dan kompilasi Kotlin dalam proses Gradle dipakai untuk keempat task. Konfigurasi lokal ini tidak diperlukan pada instalasi Gradle biasa dengan akses repositori. Lihat [audit dan daftar berkas](docs/PERUBAHAN.md).
+
+| Pemeriksaan | Hasil |
+|---|---|
+| `:composeApp:tasks --all` | Berhasil |
+| `:composeApp:testDebugUnitTest` | 66 lulus, 0 gagal, 0 dilewati |
+| `:composeApp:testReleaseUnitTest` | 66 lulus, 0 gagal, 0 dilewati |
+| `:composeApp:lintDebug` | 0 error, 38 peringatan versi dan aturan pencadangan |
+| `:composeApp:assembleDebug` | Berhasil, `composeApp/build/outputs/apk/debug/composeApp-debug.apk` |
+| Manifest gabungan debug dan release | MainActivity di id.kkn.tanisehat, paket instalasi id.kkn.corndisease, authority id.kkn.corndisease.files, tanpa izin internet |
+| APK debug | aapt membaca label TaniSehat dan activity baru. Lima aset ML identik dengan sumber. Logo dan sembilan ilustrasi Compose tersedia. |
+
+Kedua varian menjalankan kumpulan yang sama. AssetContractTest 3, CatalogNavigationTest 4, HeuristicLeafValidatorTest 9, ImageQualityTest 10, PredictionTest 15, PredictionValidatorTest 12 dan ValidationDecisionEngineTest 13. Uji baru mencakup JSON jagung tiga kelas, penambahan hasil padi dan pencegahan duplikasi. Uji JVM ini tidak menjalankan SharedPreferences pada perangkat.
+
+| Model | SHA-256 yang sama sebelum perubahan, sesudah perubahan dan dalam APK |
+|---|---|
+| Jagung | `619c50e3fe976dc1ee6c8ff5d88c4df07fdc65d56372c56800d1662d1bc00d41` |
+| Padi | `2c2915d50a2b9e20a0a8e0d43c66739d4a85e2d2192ad6799558977aefd3e7b4` |
+
+ADB dan daftar profil emulator kosong. Belum ada pengujian pembaruan, riwayat pada perangkat, launcher, splash, kamera, galeri, inferensi nyata, mode pesawat, TalkBack atau tangkapan layar. Matriks lebar 320, 360, 393 dan 411 dp dengan skala font 1,0, 1,3, 1,5 dan 2,0 juga belum diverifikasi secara visual.
+
+## Hasil Fase 1 (arsip sebelum rebranding)
 
 Pemeriksaan di PowerShell pada 2 Januari 2027 dengan JDK 17, Gradle 8.10.2 dan LiteRT 1.4.1.
 
