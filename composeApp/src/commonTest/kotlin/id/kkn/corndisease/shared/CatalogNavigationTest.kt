@@ -5,14 +5,14 @@ import kotlin.test.*
 
 class CatalogNavigationTest {
     private val corn = makePrediction(Disease.forPlant(PlantType.JAGUNG).map { it.modelLabel },
-        floatArrayOf(.9f, .05f, .05f))
+        floatArrayOf(.9f, .05f, .05f, 0f))
     private val rice = makePrediction(Disease.forPlant(PlantType.PADI).map { it.modelLabel },
         FloatArray(10) { if (it == 8) 1f else 0f })
 
     private val accepted = AnalysisDecision(ValidationStatus.ACCEPTED, emptyList(), corn)
 
     @Test fun everyConditionHasOfflineGuidance() {
-        assertEquals(13, Disease.entries.size)
+        assertEquals(14, Disease.entries.size)
         assertEquals(8, Disease.forPlant(PlantType.PADI).count { it.category == ConditionCategory.DISEASE })
         assertEquals(ConditionCategory.HEALTHY, Disease.RICE_HEALTHY.category)
         assertEquals(ConditionCategory.PEST, Disease.RICE_HISPA.category)
