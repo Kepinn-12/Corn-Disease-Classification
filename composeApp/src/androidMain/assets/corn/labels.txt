@@ -1,3 +1,4 @@
-karat_daun
-bercak_daun_abu_abu
-hawar_daun
+Common_Rust
+Gray_Leaf_Spot
+Blight
+Healthy
