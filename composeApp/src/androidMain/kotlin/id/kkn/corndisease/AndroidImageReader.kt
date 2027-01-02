@@ -9,12 +9,18 @@ import androidx.exifinterface.media.ExifInterface
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-internal class AndroidImageReader(private val context: Context) {
-    suspend fun read(uri: Uri): Bitmap = withContext(Dispatchers.IO) {
+internal data class DecodedPhoto(val bitmap: Bitmap, val originalWidth: Int, val originalHeight: Int)
+internal class ResolutionTooLow(val width: Int, val height: Int) : IllegalArgumentException()
+
+internal class AndroidImageReader(private val context: Context, private val minOriginalSide: Int) {
+    suspend fun read(uri: Uri): DecodedPhoto = withContext(Dispatchers.IO) {
         val resolver = context.contentResolver
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
         require(bounds.outWidth > 0 && bounds.outHeight > 0) { "Berkas bukan gambar yang didukung." }
+        if (minOf(bounds.outWidth, bounds.outHeight) < minOriginalSide) {
+            throw ResolutionTooLow(bounds.outWidth, bounds.outHeight)
+        }
         var sample = 1
         while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 1600) sample *= 2
 
@@ -46,9 +52,10 @@ internal class AndroidImageReader(private val context: Context) {
             }
             ExifInterface.ORIENTATION_ROTATE_270 -> transform.setRotate(-90f)
         }
-        if (transform.isIdentity) bitmap
+        val oriented = if (transform.isIdentity) bitmap
         else Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, transform, true).also {
             if (it !== bitmap) bitmap.recycle()
         }
+        DecodedPhoto(oriented, bounds.outWidth, bounds.outHeight)
     }
 }

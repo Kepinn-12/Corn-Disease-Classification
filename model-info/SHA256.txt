@@ -1,1 +1,2 @@
-2b04236346a612c0ce8a50e2d0674cf949efe12f9b8bafa3669e4114e09fc981  composeApp/src/androidMain/assets/corn_disease.tflite
+619c50e3fe976dc1ee6c8ff5d88c4df07fdc65d56372c56800d1662d1bc00d41  composeApp/src/androidMain/assets/corn/corn_disease.tflite
+2c2915d50a2b9e20a0a8e0d43c66739d4a85e2d2192ad6799558977aefd3e7b4  composeApp/src/androidMain/assets/rice/model.tflite
