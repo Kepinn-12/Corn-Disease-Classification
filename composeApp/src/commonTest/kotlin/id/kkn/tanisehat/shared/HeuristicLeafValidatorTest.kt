@@ -1,4 +1,4 @@
-package id.kkn.corndisease.shared
+package id.kkn.tanisehat.shared
 
 import kotlin.coroutines.Continuation
 import kotlin.coroutines.EmptyCoroutineContext

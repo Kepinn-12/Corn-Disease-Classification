@@ -1,6 +1,6 @@
 # Model padi — integrasi Android dan persiapan data
 
-Model padi **sudah terintegrasi** ke JagungSehat. Status pada metadata adalah `experimental`. Aplikasi menjalankan inferensi LiteRT secara lokal setelah pengguna memilih Padi, memilih foto dan menyetujui analisis. Katalog dapat dibaca tanpa inferensi.
+Model padi **sudah terintegrasi** ke TaniSehat. Status pada metadata adalah `experimental`. Aplikasi menjalankan inferensi LiteRT secara lokal setelah pengguna memilih Padi, memilih foto dan menyetujui analisis. Katalog dapat dibaca tanpa inferensi.
 
 ## Aset dan kontrak
 
@@ -34,7 +34,7 @@ composeApp/src/androidMain/assets/rice/
 
 ## Inferensi dan keterbatasan
 
-Pembaca Android menangani subsampling dan EXIF. Pemeriksaan kualitas menggunakan salinan kecil terpisah. `LiteRtCornClassifier` menjalankan model terpilih di `Dispatchers.Default` dan mempertahankan interpreter sampai model berganti atau ViewModel dilepas. Lihat [arsitektur dan kebijakan kualitas](../../README.md).
+Pembaca Android menangani subsampling dan EXIF. Pemeriksaan kualitas menggunakan salinan kecil terpisah. `LiteRtPlantClassifier` menjalankan model terpilih di `Dispatchers.Default` dan mempertahankan interpreter sampai model berganti atau ViewModel dilepas. Lihat [arsitektur dan kebijakan kualitas](../../README.md).
 
 Fase 1 memeriksa dimensi sumber, kualitas piksel, warna dan tekstur sebelum inferensi. Peringatan tampilan daun dapat dikonfirmasi dengan **Tetap Periksa**. Validasi visual belum memastikan identitas padi.
 
